@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { createStore, defaultState } from '../src/state';
+import { createStore } from '../src/state';
 
 describe('AppStateStore', () => {
   let store: ReturnType<typeof createStore>;
