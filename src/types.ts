@@ -15,4 +15,17 @@ export interface CompartmentState {
   audioInitialized: boolean;
 }
 
+export const defaultState: CompartmentState = {
+  window: 'closed',
+  lamp: 'off',
+  speed: 'cruising',
+  muted: false,
+  volume: 0.75,
+  reducedMotion: false,
+  timerActive: false,
+  timerDurationMinutes: 25,
+  timerRemainingSeconds: 25 * 60,
+  audioInitialized: false,
+};
+
 export type StateListener = (state: CompartmentState) => void;
