@@ -53,7 +53,7 @@ export function createCompartmentSvg(): SVGElement {
       <mask id="windowViewportMask">
         <rect width="1200" height="800" fill="white" />
         <!-- The window opening: black cuts out the compartment wall so canvas shows through -->
-        <rect x="280" y="70" width="640" height="510" rx="18" fill="black" />
+        <rect x="280" y="96" width="640" height="484" rx="18" fill="black" />
       </mask>
     </defs>
 
@@ -65,22 +65,19 @@ export function createCompartmentSvg(): SVGElement {
 
     <!-- UPPER LUGGAGE RACK BEAMS -->
     <g id="upper-berth-rack">
-      <rect x="0" y="0" width="1200" height="28" fill="#1a202c" />
-      <rect x="0" y="24" width="1200" height="5" fill="url(#brassGradient)" />
-      <!-- Support brackets -->
-      <path d="M 80 0 L 80 40 L 120 0 Z" fill="#2d3748" />
-      <path d="M 1120 0 L 1120 40 L 1080 0 Z" fill="#2d3748" />
+      <rect x="0" y="42" width="1200" height="14" fill="#1a202c" />
+      <rect x="0" y="54" width="1200" height="4" fill="url(#brassGradient)" />
     </g>
 
     <!-- WINDOW SURROUND & ARCHITRAVE -->
     <g id="window-architrave">
       <!-- Outer Frame -->
-      <rect x="264" y="54" width="672" height="542" rx="24" fill="none" stroke="url(#teakGradient)" stroke-width="20" />
-      <rect x="272" y="62" width="656" height="526" rx="20" fill="none" stroke="#171923" stroke-width="4" />
+      <rect x="264" y="80" width="672" height="516" rx="24" fill="none" stroke="url(#teakGradient)" stroke-width="20" />
+      <rect x="272" y="88" width="656" height="500" rx="20" fill="none" stroke="#171923" stroke-width="4" />
 
       <!-- Brass Corners & Latches -->
-      <rect x="264" y="54" width="28" height="28" rx="6" fill="url(#brassGradient)" />
-      <rect x="908" y="54" width="28" height="28" rx="6" fill="url(#brassGradient)" />
+      <rect x="264" y="80" width="28" height="28" rx="6" fill="url(#brassGradient)" />
+      <rect x="908" y="80" width="28" height="28" rx="6" fill="url(#brassGradient)" />
       <rect x="264" y="568" width="28" height="28" rx="6" fill="url(#brassGradient)" />
       <rect x="908" y="568" width="28" height="28" rx="6" fill="url(#brassGradient)" />
     </g>
@@ -88,9 +85,9 @@ export function createCompartmentSvg(): SVGElement {
     <!-- SLIDING WINDOW SASH (INTERACTIVE OBJECT 1: WINDOW) -->
     <g id="window-sash" class="interactive-sash" style="transform: translateY(0px); transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);">
       <!-- Window Sash Glass Frame -->
-      <rect x="280" y="70" width="640" height="510" rx="16" fill="url(#glassReflection)" />
+      <rect x="280" y="96" width="640" height="484" rx="16" fill="url(#glassReflection)" />
       <!-- Subtle tint and glass reflections -->
-      <path d="M 320 70 L 600 70 L 420 580 L 280 580 Z" fill="#ffffff" opacity="0.04" />
+      <path d="M 320 96 L 600 96 L 420 580 L 280 580 Z" fill="#ffffff" opacity="0.04" />
       
       <!-- Lower Sash Heavy Teak Grip -->
       <rect x="280" y="540" width="640" height="40" rx="6" fill="url(#teakGradient)" stroke="#1a0f00" stroke-width="2" />
@@ -154,10 +151,10 @@ export function createCompartmentSvg(): SVGElement {
 
       <!-- PULL CORD CHAIN & BEAD HANDLE -->
       <g id="lamp-cord-group" class="interactive-cord" cursor="pointer">
-        <!-- Cord line -->
-        <line id="lamp-cord-line" x1="110" y1="55" x2="110" y2="170" stroke="url(#brassGradient)" stroke-width="2.5" stroke-dasharray="3,2" />
+        <!-- Cord line (solid brass color because vertical SVG line has 0-width bounding box) -->
+        <line id="lamp-cord-line" x1="110" y1="55" x2="110" y2="170" stroke="#e2b755" stroke-width="3" stroke-dasharray="4,3" stroke-linecap="round" />
         <!-- Teardrop Brass Pull Bead -->
-        <path id="lamp-cord-handle" d="M 106 170 C 104 185, 116 185, 114 170 Z" fill="url(#brassGradient)" stroke="#4a3504" stroke-width="1.5" />
+        <path id="lamp-cord-handle" d="M 105 170 C 102 188, 118 188, 115 170 Z" fill="url(#brassGradient)" stroke="#4a3504" stroke-width="1.5" />
       </g>
     </g>
 
@@ -185,7 +182,7 @@ export function createCompartmentSvg(): SVGElement {
       <!-- Vintage Brass Berth Number Tag -->
       <rect x="80" y="626" width="56" height="32" rx="4" fill="url(#brassGradient)" stroke="#4a3504" stroke-width="1.5" />
       <text x="108" y="648" font-family="'Courier New', monospace" font-size="16" font-weight="bold" fill="#241802" text-anchor="middle">37</text>
-      <text x="108" y="668" font-family="sans-serif" font-size="8" font-weight="bold" fill="#4a3504" text-anchor="middle">LOWER</text>
+      <text x="108" y="672" font-family="sans-serif" font-size="10" font-weight="bold" letter-spacing="1" fill="#cbd5e1" text-anchor="middle">LOWER</text>
     </g>
   `;
 
@@ -196,7 +193,7 @@ export function updateCompartmentSvg(svg: SVGElement, state: CompartmentState) {
   // Update sliding window sash position
   const sash = svg.querySelector('#window-sash') as SVGGraphicsElement | null;
   if (sash) {
-    const offset = calculateWindowSashOffset(state.window, 510);
+    const offset = calculateWindowSashOffset(state.window, 484);
     sash.style.transform = `translateY(${offset}px)`;
   }
 

@@ -355,7 +355,7 @@ export class ControlsManager {
       const lblSpeed = document.getElementById('lbl-speed');
       const speedInd = document.getElementById('speed-indicator');
       const speedLabels = { idle: 'Stationary (Idle)', cruising: 'Cruising', express: 'Express Sprint' };
-      if (lblSpeed) lblSpeed.textContent = state.speed;
+      if (lblSpeed) lblSpeed.textContent = state.speed.toUpperCase();
       if (speedInd) speedInd.textContent = `⚡ ${speedLabels[state.speed]}`;
 
       // Update mute icon
