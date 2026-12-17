@@ -2,6 +2,7 @@ import { createStore } from '../state';
 import { StudyTimer } from './timer';
 import { createShareableUrl } from '../preset';
 import { showToast } from './toast';
+import { ShowcaseManager } from './showcase';
 
 export interface ControlsCallbacks {
   onStartAudio: () => Promise<void>;
@@ -12,6 +13,7 @@ export class ControlsManager {
   private store: ReturnType<typeof createStore>;
   private timer: StudyTimer;
   private callbacks: ControlsCallbacks;
+  private showcase: ShowcaseManager;
 
   constructor(
     store: ReturnType<typeof createStore>,
@@ -21,12 +23,24 @@ export class ControlsManager {
     this.store = store;
     this.timer = timer;
     this.callbacks = callbacks;
+    this.showcase = new ShowcaseManager(store, {
+      onStartAudio: callbacks.onStartAudio,
+      onPullCordClick: callbacks.onPullCordClick,
+      onClose: () => {},
+    });
 
     this.mountOverlay();
     this.mountTopBar();
     this.mountControlsBar();
     this.mountKeyboardShortcuts();
     this.subscribeToStore();
+
+    // Auto-open Showcase panel if URL has ?mode=showcase
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('mode') === 'showcase') {
+      const overlay = document.getElementById('boarding-overlay');
+      overlay?.remove();
+      this.showcase.open();
+    }
   }
 
   private mountOverlay() {
@@ -63,6 +77,10 @@ export class ControlsManager {
           <span class="btn-text">Step Inside (Enable Audio)</span>
         </button>
 
+        <button id="board-showcase-btn" class="board-secondary-btn" aria-label="Open live product showcase and guided tour">
+          ✨ Open Show-Off / Demo Mode
+        </button>
+
         <p class="audio-notice">Audio starts on tap per browser autoplay policy. Use headphones for best immersion.</p>
       </div>
     `;
@@ -76,6 +94,17 @@ export class ControlsManager {
         overlay.classList.add('fade-out');
         setTimeout(() => overlay.remove(), 600);
         showToast('🚂 Welcome aboard berth 37. Enjoy the journey.');
+      });
+    }
+
+    const boardShowcaseBtn = overlay.querySelector('#board-showcase-btn');
+    if (boardShowcaseBtn) {
+      boardShowcaseBtn.addEventListener('click', async () => {
+        await this.callbacks.onStartAudio();
+        overlay.classList.add('fade-out');
+        setTimeout(() => overlay.remove(), 600);
+        this.showcase.open();
+        showToast('✨ Showcase Mode active — click any feature or run the 12s Auto-Tour!');
       });
     }
   }
@@ -103,6 +132,9 @@ export class ControlsManager {
       </div>
 
       <div class="top-actions">
+        <button id="showcase-toggle-btn" class="action-pill-btn" aria-label="Toggle live product showcase and guided tour">
+          ✨ Showcase
+        </button>
         <button id="share-preset-btn" class="action-pill-btn" aria-label="Share current atmosphere settings link">
           🔗 Share Atmosphere
         </button>
@@ -155,6 +187,11 @@ export class ControlsManager {
       } catch {
         prompt('Copy atmosphere preset link:', url);
       }
+    });
+
+    const showcaseBtn = topBar.querySelector('#showcase-toggle-btn');
+    showcaseBtn?.addEventListener('click', () => {
+      this.showcase.toggle();
     });
 
     const helpBtn = topBar.querySelector('#help-btn');
@@ -269,10 +306,18 @@ export class ControlsManager {
           this.store.toggleReducedMotion();
           showToast(`Still View: ${this.store.getState().reducedMotion ? 'ON' : 'OFF'}`);
           break;
+        case 'f':
+          document.body.classList.toggle('zen-mode');
+          showToast(document.body.classList.contains('zen-mode') ? '⛶ Zen Fullscreen ON (Press F or Esc to restore)' : 'UI Restored');
+          break;
         case '?':
           this.showHelpModal();
           break;
         case 'escape':
+          if (document.body.classList.contains('zen-mode')) {
+            document.body.classList.remove('zen-mode');
+            showToast('UI Restored');
+          }
           this.closeModals();
           break;
       }

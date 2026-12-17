@@ -8,7 +8,9 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "deploy": "npm run build && npx wrangler deploy",
+    "mcp": "node mcp/server.mjs"
   },
   "devDependencies": {
     "typescript": "^5.7.3",

@@ -604,3 +604,223 @@ button:focus-visible, input:focus-visible {
     grid-template-columns: 1fr;
   }
 }
+
+/* SHOWCASE / SHOW-OFF PANEL */
+.board-secondary-btn {
+  width: 100%;
+  margin-top: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(226, 183, 85, 0.35);
+  color: var(--accent-gold);
+  border-radius: var(--radius-full);
+  padding: 11px 16px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.board-secondary-btn:hover {
+  background: rgba(226, 183, 85, 0.14);
+}
+
+.showcase-panel {
+  position: fixed;
+  top: 72px;
+  right: 16px;
+  z-index: 50;
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 156px);
+  overflow-y: auto;
+  background: rgba(15, 23, 42, 0.88);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(226, 183, 85, 0.35);
+  border-radius: var(--radius-md);
+  padding: 18px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  animation: slideInShowcase 0.25s ease-out;
+}
+
+@keyframes slideInShowcase {
+  from { opacity: 0; transform: translateY(-10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.showcase-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.showcase-eyebrow {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--accent-teal);
+  margin-bottom: 2px;
+}
+
+.showcase-title {
+  font-size: 1.15rem;
+  color: var(--accent-gold);
+}
+
+.showcase-close-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: none;
+  color: var(--text-secondary);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+.showcase-close-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.showcase-pitch {
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  margin-bottom: 14px;
+}
+
+.showcase-pitch strong {
+  color: var(--text-primary);
+}
+
+.showcase-section {
+  margin-bottom: 14px;
+}
+
+.showcase-section-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+
+.showcase-demo-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.showcase-demo-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  padding: 9px 10px;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.showcase-demo-btn:hover {
+  background: rgba(226, 183, 85, 0.14);
+  border-color: rgba(226, 183, 85, 0.45);
+}
+
+.showcase-demo-btn .sc-icon {
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+
+.showcase-demo-btn strong {
+  display: block;
+  font-size: 0.78rem;
+}
+
+.showcase-demo-btn small {
+  display: block;
+  font-size: 0.66rem;
+  color: var(--text-secondary);
+  line-height: 1.2;
+}
+
+.showcase-vibes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.vibe-chip {
+  background: rgba(45, 212, 191, 0.12);
+  border: 1px solid rgba(45, 212, 191, 0.3);
+  color: var(--accent-teal);
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.vibe-chip:hover {
+  background: rgba(45, 212, 191, 0.24);
+}
+
+.showcase-footer {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.showcase-primary-btn {
+  flex: 1;
+  background: linear-gradient(135deg, #d4af37, #f3ca6d);
+  color: #1a0f00;
+  border: none;
+  border-radius: var(--radius-full);
+  padding: 10px 12px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.showcase-secondary-btn {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: var(--radius-full);
+  padding: 10px 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ZEN FULLSCREEN MODE */
+body.zen-mode .monsoon-topbar,
+body.zen-mode .monsoon-controls-bar,
+body.zen-mode .showcase-panel {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+
+@media (max-width: 768px) {
+  .showcase-panel {
+    top: auto;
+    bottom: 72px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+    max-height: 55vh;
+  }
+  .showcase-demo-grid {
+    grid-template-columns: 1fr;
+  }
+}
