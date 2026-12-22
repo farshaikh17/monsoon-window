@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calculateWindowFilterCutoff, getTrackRhythmBpm, calculateLampHumGain } from '../src/audio/engine';
+import { calculateWindowFilterCutoff, jointInterval, calculateLampHumGain } from '../src/audio/mapping';
 
 describe('Audio Engine Math & Mapping', () => {
   it('maps window states to acoustic lowpass filter cutoff frequencies', () => {
@@ -11,10 +11,10 @@ describe('Audio Engine Math & Mapping', () => {
     expect(calculateWindowFilterCutoff('open')).toBe(12000);
   });
 
-  it('maps train speed to rhythm BPM', () => {
-    expect(getTrackRhythmBpm('idle')).toBe(0);
-    expect(getTrackRhythmBpm('cruising')).toBe(75);
-    expect(getTrackRhythmBpm('express')).toBe(120);
+  it('knocks over rail joints faster as the train speeds up, and not at all when halted', () => {
+    expect(jointInterval(0)).toBe(Infinity);
+    expect(jointInterval(25)).toBeLessThan(jointInterval(14));
+    expect(jointInterval(13)).toBe(1);
   });
 
   it('calculates lamp hum gain correctly', () => {

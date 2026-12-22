@@ -16,7 +16,8 @@ function buildPresetHash(args = {}) {
   const v = typeof args.volume === 'number' ? Math.max(0, Math.min(100, Math.round(args.volume))) : 75;
   const rm = args.reducedMotion === true ? '1' : '0';
   const t = typeof args.timerMinutes === 'number' ? Math.max(1, Math.min(120, Math.round(args.timerMinutes))) : 25;
-  return `#w=${w}&l=${l}&s=${s}&m=${m}&v=${v}&rm=${rm}&t=${t}`;
+  const d = ['day', 'dusk', 'night'].includes(String(args.time)) ? `&d=${String(args.time)}` : '';
+  return `#w=${w}&l=${l}&s=${s}&m=${m}&v=${v}&rm=${rm}&t=${t}${d}`;
 }
 
 function buildMcpAppHtml(targetUrl) {
@@ -39,8 +40,8 @@ function buildMcpAppHtml(targetUrl) {
 <body>
   <div class="wrap">
     <div class="bar">
-      <span>🚂 <strong>Monsoon Window</strong> · Berth 37 (Antigravity MCP)</span>
-      <a href="${targetUrl}" target="_blank" rel="noopener noreferrer">Open in Browser ↗</a>
+      <span><strong>Monsoon Window</strong> · Berth 37 (Antigravity MCP)</span>
+      <a href="${targetUrl}" target="_blank" rel="noopener noreferrer">Open in a tab</a>
     </div>
     <iframe src="${targetUrl}" allow="autoplay" title="Monsoon Window Compartment"></iframe>
   </div>
@@ -80,14 +81,15 @@ function handleMessage(msg) {
           tools: [
             {
               name: 'open_monsoon_window',
-              description: 'Open the interactive Monsoon Window railway compartment in Antigravity with optional preset settings or Showcase Mode.',
+              description: 'Open the interactive Monsoon Window railway compartment in Antigravity with optional settings, or as a hands-free ride.',
               inputSchema: {
                 type: 'object',
                 properties: {
-                  showcase: { type: 'boolean', description: 'Launch in Show-Off / Guided Demo Mode' },
+                  showcase: { type: 'boolean', description: 'Start a hands-free ride that changes light and weather by itself' },
                   window: { type: 'string', enum: ['closed', 'half', 'open'] },
                   lamp: { type: 'string', enum: ['off', 'on'] },
                   speed: { type: 'string', enum: ['idle', 'cruising', 'express'] },
+                  time: { type: 'string', enum: ['day', 'dusk', 'night'], description: 'Time of day outside' },
                   timerMinutes: { type: 'number' },
                 },
               },
@@ -108,6 +110,7 @@ function handleMessage(msg) {
                   window: { type: 'string', enum: ['closed', 'half', 'open'] },
                   lamp: { type: 'string', enum: ['off', 'on'] },
                   speed: { type: 'string', enum: ['idle', 'cruising', 'express'] },
+                  time: { type: 'string', enum: ['day', 'dusk', 'night'], description: 'Time of day outside' },
                   timerMinutes: { type: 'number' },
                 },
               },

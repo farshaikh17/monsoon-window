@@ -1,17 +1,6 @@
-import { CompartmentState, StateListener, WindowState, LampState, TrainSpeed } from './types';
+import { CompartmentState, StateListener, WindowState, LampState, TrainSpeed, TimeOfDay, defaultState } from './types';
 
-export const defaultState: CompartmentState = {
-  window: 'closed',
-  lamp: 'off',
-  speed: 'cruising',
-  muted: false,
-  volume: 0.75,
-  reducedMotion: false,
-  timerActive: false,
-  timerDurationMinutes: 25,
-  timerRemainingSeconds: 25 * 60,
-  audioInitialized: false,
-};
+export type Store = ReturnType<typeof createStore>;
 
 export function createStore(initialState: Partial<CompartmentState> = {}) {
   let state: CompartmentState = { ...defaultState, ...initialState };
@@ -67,6 +56,11 @@ export function createStore(initialState: Partial<CompartmentState> = {}) {
       this.setState({ speed });
     },
 
+    cycleTime() {
+      const next: Record<TimeOfDay, TimeOfDay> = { day: 'dusk', dusk: 'night', night: 'day' };
+      this.setState({ time: next[state.time] });
+    },
+
     toggleMute() {
       this.setState({ muted: !state.muted });
     },
@@ -103,18 +97,6 @@ export function createStore(initialState: Partial<CompartmentState> = {}) {
 
     setTimerActive(active: boolean) {
       this.setState({ timerActive: active });
-    },
-
-    decrementTimer() {
-      if (state.timerRemainingSeconds > 0) {
-        const nextRemaining = state.timerRemainingSeconds - 1;
-        this.setState({
-          timerRemainingSeconds: nextRemaining,
-          timerActive: nextRemaining > 0,
-        });
-        return nextRemaining === 0;
-      }
-      return false;
     },
 
     resetTimer() {

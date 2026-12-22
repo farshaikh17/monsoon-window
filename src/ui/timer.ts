@@ -1,33 +1,39 @@
-import { createStore } from '../state';
+import type { Store } from '../state';
 
+export function formatTime(totalSeconds: number): string {
+  const pad = (n: number) => n.toString().padStart(2, '0');
+  return `${pad(Math.floor(totalSeconds / 60))}:${pad(totalSeconds % 60)}`;
+}
+
+/**
+ * Counts down against the wall clock, not by counting ticks: browsers slow
+ * timers in background tabs, which is exactly where a focus timer lives.
+ */
 export class StudyTimer {
-  private store: ReturnType<typeof createStore>;
-  private onComplete: () => void;
   private intervalId: ReturnType<typeof setInterval> | null = null;
+  private endsAt = 0;
 
-  constructor(store: ReturnType<typeof createStore>, onComplete: () => void) {
-    this.store = store;
-    this.onComplete = onComplete;
-  }
+  constructor(private store: Store, private onComplete: () => void) {}
 
   public getFormattedTime(): string {
-    const totalSecs = this.store.getState().timerRemainingSeconds;
-    const mins = Math.floor(totalSecs / 60);
-    const secs = totalSecs % 60;
-    const pad = (n: number) => n.toString().padStart(2, '0');
-    return `${pad(mins)}:${pad(secs)}`;
+    return formatTime(this.store.getState().timerRemainingSeconds);
   }
 
   public start() {
     if (this.intervalId !== null) return;
+    this.endsAt = Date.now() + this.store.getState().timerRemainingSeconds * 1000;
     this.store.setTimerActive(true);
-    this.intervalId = setInterval(() => {
-      const finished = this.store.decrementTimer();
-      if (finished) {
-        this.pause();
-        this.onComplete();
-      }
-    }, 1000);
+    this.intervalId = setInterval(() => this.tick(), 1000);
+  }
+
+  private tick() {
+    const remaining = Math.max(0, Math.round((this.endsAt - Date.now()) / 1000));
+    if (remaining === this.store.getState().timerRemainingSeconds) return;
+    this.store.setState({ timerRemainingSeconds: remaining });
+    if (remaining === 0) {
+      this.pause();
+      this.onComplete();
+    }
   }
 
   public pause() {
@@ -36,14 +42,6 @@ export class StudyTimer {
       this.intervalId = null;
     }
     this.store.setTimerActive(false);
-  }
-
-  public toggle() {
-    if (this.store.getState().timerActive) {
-      this.pause();
-    } else {
-      this.start();
-    }
   }
 
   public reset() {

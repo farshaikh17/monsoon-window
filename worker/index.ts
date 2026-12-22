@@ -27,7 +27,8 @@ function buildPresetHash(args: Record<string, unknown>): string {
   const volNum = typeof args.volume === 'number' ? Math.max(0, Math.min(100, Math.round(args.volume))) : 75;
   const rm = args.reducedMotion === true ? '1' : '0';
   const t = typeof args.timerMinutes === 'number' ? Math.max(1, Math.min(120, Math.round(args.timerMinutes))) : 25;
-  return `#w=${w}&l=${l}&s=${s}&m=${m}&v=${volNum}&rm=${rm}&t=${t}`;
+  const d = ['day', 'dusk', 'night'].includes(String(args.time)) ? `&d=${String(args.time)}` : '';
+  return `#w=${w}&l=${l}&s=${s}&m=${m}&v=${volNum}&rm=${rm}&t=${t}${d}`;
 }
 
 function buildMcpAppHtml(origin: string, presetHash: string = '#w=open&l=on&s=cruising&m=0&v=75&rm=0&t=25'): string {
@@ -51,8 +52,8 @@ function buildMcpAppHtml(origin: string, presetHash: string = '#w=open&l=on&s=cr
 <body>
   <div class="frame-wrap">
     <div class="mcp-bar">
-      <span>🚂 <strong>Monsoon Window</strong> · Berth 37 (Cloud MCP App)</span>
-      <a href="${targetUrl}" target="_blank" rel="noopener noreferrer">Open Fullscreen ↗</a>
+      <span><strong>Monsoon Window</strong> · Berth 37 (Cloud MCP App)</span>
+      <a href="${targetUrl}" target="_blank" rel="noopener noreferrer">Open in a tab</a>
     </div>
     <iframe src="${targetUrl}" allow="autoplay" title="Monsoon Window Interactive Compartment"></iframe>
   </div>
@@ -92,7 +93,7 @@ function handleMcpRpc(body: JsonRpcRequest, origin: string) {
           tools: [
             {
               name: 'get_compartment_presets',
-              description: 'Get curated Monsoon Window atmosphere preset URLs (Midnight Express, Twilight Chai, Quiet Station Study).',
+              description: 'Get curated Monsoon Window atmosphere preset URLs (Midnight Express, Twilight Chai, Quiet Study).',
               inputSchema: { type: 'object', properties: {} },
             },
             {
@@ -102,9 +103,10 @@ function handleMcpRpc(body: JsonRpcRequest, origin: string) {
                 type: 'object',
                 properties: {
                   window: { type: 'string', enum: ['closed', 'half', 'open'], description: 'Window sash position' },
-                  lamp: { type: 'string', enum: ['off', 'on'], description: 'Berth reading lamp state (off=dusk, on=night)' },
-                  speed: { type: 'string', enum: ['idle', 'cruising', 'express'], description: 'Train speed and track rhythm' },
-                  timerMinutes: { type: 'number', description: 'Study timer duration in minutes (1-120)' },
+                  lamp: { type: 'string', enum: ['off', 'on'], description: 'Berth reading lamp' },
+                  speed: { type: 'string', enum: ['idle', 'cruising', 'express'], description: 'Train speed; idle is treated as cruising until the ride begins' },
+                  time: { type: 'string', enum: ['day', 'dusk', 'night'], description: 'Time of day outside' },
+                  timerMinutes: { type: 'number', description: 'Focus time; the train reaches the next station when it ends. Duration in minutes (1-120)' },
                   reducedMotion: { type: 'boolean', description: 'Enable calm still-view mode' },
                 },
               },
@@ -115,10 +117,11 @@ function handleMcpRpc(body: JsonRpcRequest, origin: string) {
               inputSchema: {
                 type: 'object',
                 properties: {
-                  showcase: { type: 'boolean', description: 'Open in Show-Off / Guided Demo Mode' },
+                  showcase: { type: 'boolean', description: 'Start a hands-free ride that changes light and weather by itself' },
                   window: { type: 'string', enum: ['closed', 'half', 'open'] },
                   lamp: { type: 'string', enum: ['off', 'on'] },
                   speed: { type: 'string', enum: ['idle', 'cruising', 'express'] },
+                  time: { type: 'string', enum: ['day', 'dusk', 'night'], description: 'Time of day outside' },
                 },
               },
               _meta: {
@@ -143,21 +146,21 @@ function handleMcpRpc(body: JsonRpcRequest, origin: string) {
           {
             name: 'Midnight Express',
             description: 'Open window, warm berth lamp ON, express train clatter.',
-            url: `${origin}/#w=open&l=on&s=express&m=0&v=80&rm=0&t=45`,
+            url: `${origin}/#w=open&l=on&s=express&d=night&m=0&v=80&rm=0&t=45`,
           },
           {
             name: 'Twilight Chai',
             description: 'Half-open window at dusk, gentle cruising rhythm.',
-            url: `${origin}/#w=half&l=off&s=cruising&m=0&v=75&rm=0&t=25`,
+            url: `${origin}/#w=half&l=off&s=cruising&d=dusk&m=0&v=75&rm=0&t=25`,
           },
           {
-            name: 'Quiet Station Study',
-            description: 'Closed window, warm lamp ON, stationary focus mode.',
-            url: `${origin}/#w=closed&l=on&s=idle&m=0&v=60&rm=0&t=25`,
+            name: 'Quiet Study',
+            description: 'Closed window and a warm lamp, at night.',
+            url: `${origin}/#w=closed&l=on&s=cruising&d=night&m=0&v=60&rm=0&t=25`,
           },
           {
-            name: 'Show-Off / Guided Tour',
-            description: 'Interactive showcase panel with 12-second guided auto-tour.',
+            name: 'Hands-free ride',
+            description: 'Boards by itself and moves through afternoon, dusk and night.',
             url: `${origin}/?mode=showcase`,
           },
         ];

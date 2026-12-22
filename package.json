@@ -16,5 +16,9 @@
     "typescript": "^5.7.3",
     "vite": "^6.2.0",
     "vitest": "^3.0.7"
+  },
+  "dependencies": {
+    "@fontsource/khand": "^5.3.1",
+    "@fontsource/mukta": "^5.3.1"
   }
 }

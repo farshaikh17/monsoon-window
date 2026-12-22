@@ -32,7 +32,7 @@ Add this entry to your Antigravity `mcp_config.json`:
     "monsoon-window": {
       "command": "node",
       "args": [
-        "C:/Users/admin/.gemini/antigravity/scratch/monsoon-window/mcp/server.mjs"
+        "/path/to/monsoon-window/mcp/server.mjs"
       ],
       "env": {
         "MONSOON_LIVE_URL": "https://<your-worker-subdomain>.workers.dev"

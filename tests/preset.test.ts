@@ -46,6 +46,8 @@ describe('Preset Engine', () => {
 
   it('performs full round-trip serialization and deserialization cleanly', () => {
     const original: CompartmentState = {
+      ...defaultState,
+      time: 'night',
       window: 'open',
       lamp: 'on',
       speed: 'cruising',
@@ -64,10 +66,16 @@ describe('Preset Engine', () => {
     expect(restored.window).toBe(original.window);
     expect(restored.lamp).toBe(original.lamp);
     expect(restored.speed).toBe(original.speed);
+    expect(restored.time).toBe('night');
     expect(restored.muted).toBe(original.muted);
     expect(restored.volume).toBeCloseTo(original.volume, 2);
     expect(restored.reducedMotion).toBe(original.reducedMotion);
     expect(restored.timerDurationMinutes).toBe(original.timerDurationMinutes);
+  });
+
+  it('keeps the look of older links that had no time of day', () => {
+    expect(deserializePreset('#w=open&l=on&s=express').time).toBe('night');
+    expect(deserializePreset('#w=half&l=off&s=cruising').time).toBe('dusk');
   });
 
   it('generates a full shareable URL with origin if window.location exists', () => {

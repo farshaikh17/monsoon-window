@@ -46,6 +46,16 @@ describe('Study Timer Logic', () => {
     timer.destroy();
   });
 
+  it('keeps true time when a background tab delays its ticks', () => {
+    const store = createStore({ timerDurationMinutes: 25, timerRemainingSeconds: 1500 });
+    const timer = new StudyTimer(store, () => {});
+    timer.start();
+    vi.setSystemTime(Date.now() + 60_000); // a minute passes with no ticks
+    vi.advanceTimersByTime(1000);
+    expect(store.getState().timerRemainingSeconds).toBe(1439);
+    timer.destroy();
+  });
+
   it('can pause and reset the timer', () => {
     const onComplete = vi.fn();
     const store = createStore({ timerDurationMinutes: 10, timerRemainingSeconds: 600 });
