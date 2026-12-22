@@ -36,6 +36,8 @@ Keys: `W` window, `L` lamp, `D` time of day, `P` rain, `S` speed, `T` radio, `V`
 
 **Still view** stops the moving scenery and the lightning. It switches on by itself if your system asks for reduced motion.
 
+**Light picture**, under Help, draws a softer scene that is easier on the computer. The app starts light, sharpens only if the machine keeps up, and never draws more than 30 times a second. If the page goes down while drawing, it comes back in this setting.
+
 **Your record stays with you.** Tickets, stamps, tasks and settings are kept in the browser and sent nowhere. The site can be installed as an app and opens without a connection.
 
 ## Run it

@@ -4,7 +4,8 @@ import { Line, Meet } from '../journey/world';
 import { buildAtlas, paintBoard, Atlas } from './atlas';
 import { Layout, layoutRoom, paintChai, paintCurtain, paintProps, paintRoom, Rect } from './room';
 import { collectScenery, FOCAL, hasWires, PLATFORM_HALF } from './scenery';
-import { FULL_VS, PROP_FS, PROP_VS, RAIN_FS, ROOM_FS, SPRITE_FS, SPRITE_VS, WORLD_FS } from './shaders';
+import { LEVELS, Pace } from './pace';
+import { BACK_FS, FULL_VS, PROP_FS, PROP_VS, RAIN_FS, ROOM_FS, SPRITE_FS, SPRITE_VS, WET_FS, WORLD_FS } from './shaders';
 
 type V3 = [number, number, number];
 interface Mood { top: V3; hor: V3; fog: V3; light: V3; night: number; glow: number; density: number; mist: number }
@@ -22,16 +23,19 @@ const mixV = (a: V3, b: V3, t: number): V3 => [mixN(a[0], b[0], t), mixN(a[1], b
 
 class Program {
   readonly p: WebGLProgram;
+  private parts: WebGLShader[] = [];
   private u = new Map<string, WebGLUniformLocation | null>();
   constructor(private gl: WebGL2RenderingContext, vs: string, fs: string) {
     const p = gl.createProgram()!;
     for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
       const s = gl.createShader(type)!; gl.shaderSource(s, src); gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s) ?? 'shader');
-      gl.attachShader(p, s);
+      gl.attachShader(p, s); this.parts.push(s);
     }
-    gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p); this.p = p;
+    ['a', 'iPos', 'iUv', 'iMisc'].forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p); this.p = p;
   }
+  /** Asking before the driver has finished would hold up the whole page. */
+  done(ext: { COMPLETION_STATUS_KHR: number } | null) { return !ext || this.gl.isContextLost() || !!this.gl.getProgramParameter(this.p, ext.COMPLETION_STATUS_KHR); }
+  check() { const gl = this.gl; if (!gl.getProgramParameter(this.p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(this.parts.map((s) => gl.getShaderInfoLog(s)).join('') || gl.getProgramInfoLog(this.p) || 'shader'); }
   use() { this.gl.useProgram(this.p); return this; }
   set(name: string, ...v: number[]) {
     if (!this.u.has(name)) this.u.set(name, this.gl.getUniformLocation(this.p, name));
@@ -60,11 +64,11 @@ export class SceneRenderer {
   halt = 60;
 
   private gl: WebGL2RenderingContext;
-  private world!: Program; private sprite!: Program; private rain!: Program; private room!: Program; private prop!: Program;
+  private back!: Program; private wet!: Program; private world!: Program; private sprite!: Program; private rain!: Program; private room!: Program; private prop!: Program;
   private quad!: WebGLVertexArrayObject; private inst!: WebGLVertexArrayObject; private instBuf!: WebGLBuffer;
   private data = new Float32Array(12 * 2000);
   private atlas: Atlas; private boards: Record<number, string> = {}; private boardOrder = 0;
-  private atlasTex!: WebGLTexture; private worldTex!: WebGLTexture; private fbo!: WebGLFramebuffer; private reflTex!: WebGLTexture; private reflFbo!: WebGLFramebuffer; private rW = 1; private rH = 1; private bolt = 0; private boltAt: [number, number] = [0.4, 1]; private roomTex!: WebGLTexture; private propTex!: WebGLTexture; private fingerTex!: WebGLTexture; private curtTex!: WebGLTexture;
+  private atlasTex!: WebGLTexture; private worldTex!: WebGLTexture; private fbo!: WebGLFramebuffer; private reflTex!: WebGLTexture; private reflFbo!: WebGLFramebuffer; private backTex!: WebGLTexture; private backFbo!: WebGLFramebuffer; private bW = 1; private bH = 1; private backAt: [number, number, number, number] = [0, 0, 1, 1]; private backAge = 0; private wetTex!: WebGLTexture; private wetFbo!: WebGLFramebuffer; private dW = 1; private dH = 1; private fine = false; private rW = 1; private rH = 1; private bolt = 0; private boltAt: [number, number] = [0.4, 1]; private roomTex!: WebGLTexture; private propTex!: WebGLTexture; private fingerTex!: WebGLTexture; private curtTex!: WebGLTexture;
   private props: HTMLCanvasElement; private curtain: HTMLCanvasElement; private weather: [number, number, number, number] = RAIN.steady;
   /** 0 seated, 1 leaning in until the window fills the screen. */
   lean = 0; leanTo = 0; private view = { x: 0, y: 0, z: 1 };
@@ -72,39 +76,60 @@ export class SceneRenderer {
   headTo = { x: 0, y: 0 }; private head = { x: 0, y: 0 };
   private bagSwing = { a: 0, v: 0 }; private lastV = 0; private radioK = 0; private chaiPainted = -1;
   private finger = document.createElement('canvas'); private fingerInk = 0; private fingerDirty = true;
-  private wW = 1; private wH = 1; private dpr = 1; private quality = 1; private slow = 0; private frames = 0;
+  private wW = 1; private wH = 1; private frames = 0;
   private breath = 0; private lampK = 0; private fog = 0.3; private mood: Mood = MOODS.day; private chainPull = 0; private lampPull = 0;
   private flash = 0; private nextStrike = 14; private t = Math.random() * 40; private started = false;
 
-  constructor(private host: HTMLElement, private line: Line, state: CompartmentState) {
-    const gl = this.canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
+  constructor(private host: HTMLElement, private line: Line, state: CompartmentState, private pace = new Pace()) {
+    const gl = this.canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'default' });
     if (!gl) throw new Error('WebGL2 is not available');
     this.gl = gl;
     this.canvas.className = 'scene'; host.appendChild(this.canvas);
-    this.atlas = buildAtlas(Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE))); this.props = paintProps(); this.curtain = paintCurtain(); this.weather = RAIN[state.rain];
+    this.atlas = buildAtlas(Math.min(3072, gl.getParameter(gl.MAX_TEXTURE_SIZE))); this.props = paintProps(); this.curtain = paintCurtain(); this.weather = RAIN[state.rain];
     this.finger.width = 768; this.finger.height = 512;
     this.sash = this.sashFor(state); this.mood = MOODS[state.time]; this.lampK = state.lamp === 'on' ? 1 : 0;
     this.setBoards(state.stationIndex);
-    this.build();
-    this.canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
-    this.canvas.addEventListener('webglcontextrestored', () => { this.build(); this.resize(); });
-    window.addEventListener('resize', () => this.resize());
-    this.resize();
+    this.layout = layoutRoom(Math.max(280, host.clientWidth), Math.max(300, host.clientHeight));
+    this.ready = this.build();
+    // If the graphics chip gives up, come back at the lightest setting; after a third time, leave it alone.
+    this.canvas.addEventListener('webglcontextlost', (e) => { this.built = false; this.fence = null; this.pace.reset(); if (++this.losses < 3) e.preventDefault(); this.onLost(this.losses >= 3); });
+    this.canvas.addEventListener('webglcontextrestored', () => { this.build().catch(() => this.onLost(true)); });
+    let wait = 0; window.addEventListener('resize', () => { clearTimeout(wait); wait = window.setTimeout(() => this.resize(), 80); });
   }
+  /** Settles when the first frame can be drawn. */
+  readonly ready: Promise<void>;
+  onLost: (forGood: boolean) => void = () => {};
+  private losses = 0; private built = false; private fence: WebGLSync | null = null;
 
-  private build() {
-    const gl = this.gl;
-    this.world = new Program(gl, FULL_VS, WORLD_FS); this.sprite = new Program(gl, SPRITE_VS, SPRITE_FS); this.rain = new Program(gl, FULL_VS, RAIN_FS);
+  /** Whether to draw now. False while the last frame is still being drawn, or the chip is owed a rest. */
+  due(now: number) {
+    const gl = this.gl; if (!this.built || gl.isContextLost()) return false;
+    if (this.fence) {
+      if (gl.getSyncParameter(this.fence, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+      gl.deleteSync(this.fence); this.fence = null; if (this.pace.finished(now)) this.sharpness();
+    }
+    return this.pace.due(now);
+  }
+  /** Draws, and leaves a mark that tells us when the chip has finished. */
+  frame(now: number, dt: number, state: CompartmentState) { this.pace.started(now); this.render(dt, state); const gl = this.gl; this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); }
+  setLight(on: boolean) { if (on) { if (this.pace.limit(0) && this.built) this.sharpness(); } else this.pace.limit(LEVELS.length - 1); }
+
+  private async build() {
+    const gl = this.gl, lost = this.losses;
+    this.back = new Program(gl, FULL_VS, BACK_FS); this.wet = new Program(gl, FULL_VS, WET_FS); this.world = new Program(gl, FULL_VS, WORLD_FS); this.sprite = new Program(gl, SPRITE_VS, SPRITE_FS); this.rain = new Program(gl, FULL_VS, RAIN_FS);
     this.room = new Program(gl, FULL_VS, ROOM_FS); this.prop = new Program(gl, PROP_VS, PROP_FS);
+    const all = [this.back, this.wet, this.world, this.sprite, this.rain, this.room, this.prop], ext = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null;
+    while (!all.every((p) => p.done(ext))) await new Promise((r) => setTimeout(r, 30));
+    if (gl.isContextLost() || lost !== this.losses) return; all.forEach((p) => p.check());
     const q = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, q); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
     const vao = () => { const v = gl.createVertexArray()!; gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, q); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); return v; };
     this.quad = vao(); this.inst = vao();
     this.instBuf = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf); gl.bufferData(gl.ARRAY_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW);
-    ['iPos', 'iUv', 'iMisc'].forEach((n, i) => { const l = gl.getAttribLocation(this.sprite.p, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 48, i * 16); gl.vertexAttribDivisor(l, 1); });
+    ['iPos', 'iUv', 'iMisc'].forEach((n, i) => { const l = i + 1; void n; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 48, i * 16); gl.vertexAttribDivisor(l, 1); });
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     this.atlasTex = this.texture(true); this.upload(this.atlasTex, this.atlas.canvas, true);
     this.roomTex = this.texture(false); this.propTex = this.texture(true); this.fingerTex = this.texture(false); this.worldTex = this.texture(true); this.curtTex = this.texture(true); this.upload(this.curtTex, this.curtain, true);
-    this.fbo = gl.createFramebuffer()!; this.reflFbo = gl.createFramebuffer()!; this.reflTex = this.texture(true); this.chaiPainted = -1; this.fingerDirty = true;
+    this.fbo = gl.createFramebuffer()!; this.reflFbo = gl.createFramebuffer()!; this.reflTex = this.texture(true); this.backFbo = gl.createFramebuffer()!; this.backTex = this.texture(false); this.wetFbo = gl.createFramebuffer()!; this.wetTex = this.texture(false); this.fine = !!(gl.getExtension('EXT_color_buffer_float') ?? gl.getExtension('EXT_color_buffer_half_float')); this.chaiPainted = -1; this.fingerDirty = true; this.built = true; this.resize();
   }
   private texture(mips: boolean) {
     const gl = this.gl, t = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, t);
@@ -126,23 +151,33 @@ export class SceneRenderer {
       const s = this.atlas.sprites[slot], S = this.atlas.canvas.width, H = this.atlas.canvas.height, c = this.atlas.canvas.getContext('2d')!;
       c.save(); c.translate(s.uv[0] * S, s.uv[1] * H); paintBoard(c, s.uv[2] * S, s.uv[3] * H, STATIONS[i].local, STATIONS[i].name); c.restore(); changed = true;
     }
-    if (changed && this.atlasTex) this.upload(this.atlasTex, this.atlas.canvas, true);
+    if (changed && this.built) this.upload(this.atlasTex, this.atlas.canvas, true);
   }
 
   resize() {
-    const w = Math.max(280, this.host.clientWidth), h = Math.max(300, this.host.clientHeight), gl = this.gl;
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2) * (this.quality < 1 ? Math.max(0.6, this.quality) : 1);
-    this.canvas.width = Math.round(w * this.dpr); this.canvas.height = Math.round(h * this.dpr);
+    if (!this.built || this.gl.isContextLost()) return;
+    const w = Math.max(280, this.host.clientWidth), h = Math.max(300, this.host.clientHeight);
     this.layout = layoutRoom(w, h);
-    const rs = Math.min(2, window.devicePixelRatio || 1), cv = document.createElement('canvas'); cv.width = Math.round(w * rs); cv.height = Math.round(h * rs);
+    const rs = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(3e6 / (w * h))), cv = document.createElement('canvas'); cv.width = Math.round(w * rs); cv.height = Math.round(h * rs);
     const c = cv.getContext('2d')!; c.scale(cv.width / w, cv.height / h); paintRoom(c, this.layout); this.upload(this.roomTex, cv, false);
+    this.sharpness(); this.onLayout(this.layout);
+  }
+  /** Sizes the pictures to what the machine can draw. */
+  private sharpness() {
+    const gl = this.gl, { w, h, win } = this.layout, [whole, outside, far] = LEVELS[this.pace.level], dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt((whole * 1e6) / (w * h)));
+    this.canvas.width = Math.round(w * dpr); this.canvas.height = Math.round(h * dpr); this.backAge = 0;
     // The world is drawn only as large as the opening, sharp enough for leaning in.
-    const { win } = this.layout, zoom = Math.min(1.35, this.leanScale()), ww = (win.w + PAD * 2) * this.dpr * zoom, wh = (win.h + PAD * 2) * this.dpr * zoom, k = Math.min(1, Math.sqrt((1.7e6 * this.quality) / (ww * wh)));
+    const zoom = Math.min(1.35, this.leanScale()), ww = (win.w + PAD * 2) * dpr * zoom, wh = (win.h + PAD * 2) * dpr * zoom, k = Math.min(1, Math.sqrt((outside * 1e6) / (ww * wh)));
     this.wW = Math.max(2, Math.round(ww * k)); this.wH = Math.max(2, Math.round(wh * k));
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.worldTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, this.wW, this.wH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.worldTex, 0); this.rW = Math.max(2, this.wW >> 1); this.rH = Math.max(2, this.wH >> 1); gl.bindTexture(gl.TEXTURE_2D, this.reflTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, this.rW, this.rH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.reflFbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.reflTex, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    this.onLayout(this.layout);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.reflFbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.reflTex, 0);
+    const bw = ((win.w + PAD * 2) * 2) / h, bh = 1.3, bk = Math.min(this.wH / ((win.h + PAD * 2) * 2 / h), Math.sqrt((far * 1e6) / (bw * bh))); this.bW = Math.max(2, Math.round(bw * bk)); this.bH = Math.max(2, Math.round(bh * bk));
+    gl.bindTexture(gl.TEXTURE_2D, this.backTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, this.bW, this.bH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.backFbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.backTex, 0);
+    this.dW = Math.max(2, Math.round(this.wW * 0.8)); this.dH = Math.max(2, Math.round((this.dW * win.h) / win.w));
+    gl.bindTexture(gl.TEXTURE_2D, this.wetTex); if (this.fine) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, this.dW, this.dH, 0, gl.RGBA, gl.HALF_FLOAT, null); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, this.dW, this.dH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.wetFbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.wetTex, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
   private leanScale() { const { w, h, win } = this.layout; return this.layout.portrait ? Math.min(2.4, h / (win.h + 40)) : Math.max(1, Math.min(w / (win.w + 12), h / (win.h + 34), 1.9)); }
@@ -174,10 +209,8 @@ export class SceneRenderer {
   }
 
   render(dt: number, state: CompartmentState) {
-    const gl = this.gl; if (gl.isContextLost()) return;
+    if (!this.built || this.gl.isContextLost()) return; this.frames++;
     this.t += state.reducedMotion ? dt * 0.35 : dt;
-    // Halve the load if this machine cannot keep up.
-    if (this.frames++ > 30 && document.visibilityState === 'visible') { this.slow = this.slow * 0.96 + (dt > 0.03 ? 0.04 : 0); if (this.slow > 0.7 && this.quality > 0.3) { this.quality *= 0.7; this.slow = 0; this.frames = 0; this.resize(); } }
     const ease = (r: number) => 1 - Math.exp(-dt * r), snap = !this.started; this.started = true;
     const goal = MOODS[state.time], mk = snap ? 1 : ease(0.9), m = this.mood, still = state.reducedMotion;
     this.weather = this.weather.map((v, i) => mixN(v, RAIN[state.rain][i], snap ? 1 : ease(0.7))) as typeof this.weather;
@@ -237,8 +270,14 @@ export class SceneRenderer {
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(this.inst);
     this.sprite.use(); this.common(this.sprite, ...args); this.sprite.tex('uAtlas', 0, this.atlasTex).set('uMirror', 1).set('uGlowK', this.mood.glow * 0.9); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.reflTex); gl.generateMipmap(gl.TEXTURE_2D);
+    // The far country moves so slowly that every other frame is enough, except when lightning lights it.
+    if (this.backAge++ % 2 === 0 || this.flash > 0.02) {
+      const bs = (((win.w + PAD * 2) * 2) / h) / this.bW; this.backAt = [p0[0], -0.05, bs * this.bW, bs * this.bH];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.backFbo); gl.viewport(0, 0, this.bW, this.bH); gl.disable(gl.BLEND); gl.bindVertexArray(this.quad);
+      this.back.use(); this.common(this.back, cam, eye, 0, [p0[0], -0.05], bs); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.viewport(0, 0, this.wW, this.wH);
-    gl.disable(gl.BLEND); gl.bindVertexArray(this.quad); this.world.use(); this.common(this.world, ...args); this.world.tex('uRefl', 0, this.reflTex).set('uBlur', v * 0.02); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.disable(gl.BLEND); gl.bindVertexArray(this.quad); this.world.use(); this.common(this.world, ...args); this.world.tex('uRefl', 0, this.reflTex).tex('uBack', 1, this.backTex).set('uB0', this.backAt[0], this.backAt[1]).set('uB1', this.backAt[2], this.backAt[3]).set('uBlur', v * 0.02); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.enable(gl.BLEND); gl.bindVertexArray(this.inst);
     this.sprite.use().tex('uAtlas', 0, this.atlasTex).set('uMirror', 0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
     gl.bindVertexArray(this.quad); this.rain.use(); this.common(this.rain, ...args); this.rain.set('uRain', this.weather[0]).set('uSlant', 0.1 + v * 0.022).set('uBars', 1 - (win.y + win.h) / h, 1 - win.y / h, 4, 1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -252,9 +291,12 @@ export class SceneRenderer {
       this.fingerInk--; const c = this.finger.getContext('2d')!; c.save(); c.shadowBlur = 0; c.globalCompositeOperation = 'destination-out'; c.fillStyle = 'rgba(0,0,0,.022)'; c.fillRect(0, 0, 768, 512); c.restore(); if (this.fingerInk <= 0) c.clearRect(0, 0, 768, 512); this.fingerDirty = true;
     }
     if (this.fingerDirty) { this.upload(this.fingerTex, this.finger, false); this.fingerDirty = false; }
-    gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.disable(gl.BLEND); gl.bindVertexArray(this.quad);
+    gl.disable(gl.BLEND); gl.bindVertexArray(this.quad);
+    const pane = Math.max(0, Math.floor(this.sash * 0.94 * this.dH) - 2); gl.bindFramebuffer(gl.FRAMEBUFFER, this.wetFbo); gl.viewport(0, 0, this.dW, this.dH); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, pane, this.dW, this.dH - pane);
+    this.wet.use().set('uSize', this.dW, this.dH).set('uWide', win.w / win.h).set('uSash', this.sash).set('uT', this.t).set('uRain', this.weather[0]).set('uV', state.reducedMotion ? 0 : Math.min(1, this.line.v / 25)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     let street = 0; for (const s of this.line.stations) for (let k = -4; k <= 4; k++) { const d = (s.x + k * 15.5 + 7.6 - this.line.x) / 4; street += Math.exp(-d * d); }
-    this.room.use().tex('uWorld', 0, this.worldTex).tex('uRoom', 1, this.roomTex).tex('uFinger', 2, this.fingerTex)
+    this.room.use().tex('uWorld', 0, this.worldTex).tex('uRoom', 1, this.roomTex).tex('uFinger', 2, this.fingerTex).tex('uWet', 3, this.wetTex)
       .set('uView', V.x, h - V.y, V.z).set('uPad', PAD, PAD).set('uRain', this.weather[0]).set('uCss', w, h).set('uDpr', this.canvas.width / w).set('uT', this.t).set('uSash', this.sash).set('uFogAmt', this.fog).set('uLamp', this.lampK).set('uNight', m.night).set('uFlash', this.flash).set('uDark', dark)
       .set('uV', state.reducedMotion ? 0 : Math.min(1, this.line.v / 25)).set('uWin', win.x, h - win.y - win.h, win.x + win.w, h - win.y).set('uLight', ...m.light).set('uSkyHor', ...m.hor).set('uLampPos', L.bulb.x, h - L.bulb.y).set('uStreet', street * 0.05 * m.glow);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

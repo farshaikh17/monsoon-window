@@ -29,9 +29,10 @@ vec3 fogged(vec3 c,float z){return mix(c,uFog,1.-exp(-z*uFogD));}
 export const FULL_VS = `#version 300 es
 in vec2 a; void main(){gl_Position=vec4(a*2.-1.,0,1);}`;
 
-export const WORLD_FS = `#version 300 es
+/** The sky and the hills: slow to draw and slow to change, so they are drawn small and kept. */
+export const BACK_FS = `#version 300 es
 ${COMMON}
-uniform float uBlur; uniform sampler2D uRefl; out vec4 o;
+out vec4 o;
 float billow(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*(1.-abs(2.*n2(p)-1.));p=p*2.07+11.;a*=.5;}return s;}
 vec3 sky(vec2 p){
  float y=max(p.y,0.);
@@ -125,6 +126,13 @@ vec3 hills(vec2 p,vec3 c){
  }
  return c;
 }
+void main(){ vec2 p=FRAG; o=vec4(hills(p,sky(p)),1); }`;
+
+export const WORLD_FS = `#version 300 es
+${COMMON}
+uniform float uBlur; uniform sampler2D uRefl,uBack; uniform vec2 uB0,uB1; out vec4 o;
+// The sky and hills, already drawn; p is measured from the horizon.
+vec3 back(vec2 p){ return textureLod(uBack,clamp((p-uB0)/uB1,.002,.998),0.).rgb; }
 float bank(float x,float z){if(uBio.y>.5&&uRiver.y-uRiver.x>1000.) z=min(z,40.); float m=x-z*.22+ (n1(z*.06+uRiver.x)-.5)*z*.35;
  return uRiver.y>uRiver.x?min(m-uRiver.x,uRiver.y-m):-1.;}
 float drip(vec2 w,float z){ // rings where rain meets water
@@ -139,7 +147,7 @@ vec3 bow(vec2 p){ float r=length(p-vec2(.82,-.52)); float t=(r-.98)/.085; if(t<0
 vec3 water(vec2 p,vec2 w,float z,vec3 tint,float still){
  float wob=(n2(vec2(w.x*.7,w.y*2.2+uT*.6))-.5)*(.05+.10*(1.-still))+(n2(vec2(w.x*3.,w.y*7.-uT))-.5)*.03;
  vec2 r=vec2(p.x+wob*.3,-p.y*.85+.015+wob);
- vec3 s=hills(r,sky(r));
+ vec3 s=back(r);
  vec2 q=(p+vec2(wob*.10,wob*.55+uHor)-uP0)/(uPs*uRes); vec4 rf=textureLod(uRefl,clamp(q,.002,.998),clamp((1.-still)*2.2+.4,0.,3.));
  s=s*(1.-rf.a)*mix(1.,.86,rf.a)+rf.rgb*.80;
  float fr=mix(.42,.94,exp(-1.2/max(z*.05,.05)*.35));
@@ -235,7 +243,7 @@ vec3 rock(float x,float y){
 void main(){
  vec2 p=FRAG; p.y-=uHor;
  vec3 c;
- if(p.y>-.0035) c=fogged(hills(p,sky(p)),0.);
+ if(p.y>-.0035) c=back(p);
  else {float z=uH*uF/-p.y; c=z<2200.?fogged(fields(p,z),z*.75):uFog;}
  c+=bow(p)*uBreak*(1.-uNight)*uLight*.3*smoothstep(-.02,.16,p.y);
  // platform
@@ -359,18 +367,12 @@ void main(){
  o=vec4(c,a);
 }`;
 
-/** The compartment: wall, frame, lamp light, and the wet, fogged pane you can draw on. */
-export const ROOM_FS = `#version 300 es
+/** The water on the pane, drawn once a frame for the glass to look up. */
+export const WET_FS = `#version 300 es
 precision highp float;
-uniform sampler2D uWorld,uRoom,uFinger;
-uniform vec2 uCss; uniform float uDpr,uT,uSash,uFogAmt,uLamp,uNight,uFlash,uV,uDark;
-uniform vec3 uView; uniform float uRain; uniform vec2 uPad; uniform vec4 uWin; uniform vec3 uLight,uSkyHor; uniform vec2 uLampPos; uniform float uStreet;
-out vec4 o;
+uniform vec2 uSize; uniform float uT,uV,uRain,uSash,uWide; out vec4 o;
 float h1(float n){return fract(sin(n*127.1+311.7)*43758.5453);}
 vec3 h3(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yxz+33.33);return fract((q.xxy+q.yzz)*q.zyx);}
-float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
- return mix(mix(h3(i).x,h3(i+vec2(1,0)).x,f.x),mix(h3(i+vec2(0,1)).x,h3(i+vec2(1,1)).x,f.x),f.y);}
-float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*n2(p);p=p*2.03+17.;a*=.5;}return s;}
 // Water on the pane. x: thickness of a drop, y: how clean its path has wiped the glass.
 vec2 runs(vec2 u,float s){
  vec2 g=vec2(4.6,1.25); u*=s; u.x+=u.y*uV*.35; vec2 q=u*g; float col=floor(q.x);
@@ -397,6 +399,21 @@ float beads(vec2 u,float s,float dens){
 vec2 wet(vec2 u){vec2 a=runs(u,1.),b=runs(u+vec2(3.1,1.7),1.9);
  float s=max(beads(u,15.,.36+.28*uRain)*.9,beads(u+4.,31.,.5)*.6);
  return vec2(max(max(sqrt(a.x),sqrt(b.x)*.8),sqrt(s)*.75*(1.-max(a.y,b.y))),max(a.y,b.y));}
+void main(){ vec2 g=gl_FragCoord.xy/uSize*vec2(uWide,1.); g.y-=uSash*.94; o=vec4(wet(g),0,1); }`;
+
+/** The compartment: wall, frame, lamp light, and the wet, fogged pane you can draw on. */
+export const ROOM_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uWorld,uRoom,uFinger,uWet;
+uniform vec2 uCss; uniform float uDpr,uT,uSash,uFogAmt,uLamp,uNight,uFlash,uV,uDark;
+uniform vec3 uView; uniform float uRain; uniform vec2 uPad; uniform vec4 uWin; uniform vec3 uLight,uSkyHor; uniform vec2 uLampPos; uniform float uStreet;
+out vec4 o;
+float h1(float n){return fract(sin(n*127.1+311.7)*43758.5453);}
+vec3 h3(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yxz+33.33);return fract((q.xxy+q.yzz)*q.zyx);}
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(h3(i).x,h3(i+vec2(1,0)).x,f.x),mix(h3(i+vec2(0,1)).x,h3(i+vec2(1,1)).x,f.x),f.y);}
+float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*n2(p);p=p*2.03+17.;a*=.5;}return s;}
+vec2 wet(vec2 g){return textureLod(uWet,vec2(g.x*(uWin.w-uWin.y)/(uWin.z-uWin.x),g.y),0.).rg;}
 vec2 W(vec2 px){return (px-uWin.xy+uPad)/(uWin.zw-uWin.xy+2.*uPad);}
 float box(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
 void main(){
@@ -410,7 +427,7 @@ void main(){
   vec2 sg=vec2(g.x,g.y-uSash*.94);
   if(px.y>edge){
    vec2 e=vec2(.0016,0);
-   vec2 w=wet(sg); float wx=wet(sg+e.xy).x,wy=wet(sg+e.yx).x;
+   vec2 w=wet(g); float wx=wet(g+e.xy).x,wy=wet(g+e.yx).x;
    vec2 n=vec2(w.x-wx,w.x-wy);
    float fing=texture(uFinger,vec2(g.x*H/(uWin.z-uWin.x),1.-sg.y)).r;
    float cloud=fbm(sg*3.2+5.); float ed=box(px-wc,wh,10.)/H;

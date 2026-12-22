@@ -7,6 +7,7 @@ import '@fontsource/mukta/latin-400.css';
 import '@fontsource/mukta/latin-600.css';
 import './styles.css';
 import { AudioEngine } from './audio/engine';
+import { LEVELS, Pace } from './graphics/pace';
 import { SceneRenderer } from './graphics/renderer';
 import { Line, BRAKE } from './journey/world';
 import { STATIONS, nextStationIndex } from './journey/stations';
@@ -51,7 +52,11 @@ async function start() {
   if (preset.time) store.setState({ byClock: false }); else if (store.getState().byClock) store.setState({ time: lightAt(new Date()) });
   const invite = readInvite(location.hash); if (invite) store.setState({ stationIndex: invite.station });
   const line = new Line(store.getState().stationIndex);
-  const scene = new SceneRenderer(host, line, store.getState());
+  // If the page went down while drawing last time, draw lightly from now on.
+  const LIGHT = 'monsoon-window.light', DRAWING = 'monsoon-window.drawing', keep = (k: string, v: string) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* private window */ } }, kept = (k: string) => { try { return !!localStorage.getItem(k); } catch { return false; } };
+  if (kept(DRAWING)) keep(LIGHT, '1'); keep(DRAWING, '1'); addEventListener('pagehide', () => keep(DRAWING, '')); addEventListener('pageshow', (e) => { if (e.persisted) keep(DRAWING, '1'); });
+  const scene = new SceneRenderer(host, line, store.getState(), new Pace(kept(LIGHT) ? 0 : LEVELS.length - 1)); await scene.ready;
+  scene.onLost = (forGood) => { keep(LIGHT, '1'); const box = document.getElementById('light') as HTMLInputElement | null; if (box) box.checked = true; showToast(forGood ? 'The picture has stopped, but your timer is still running.' : 'Your graphics were overloaded, so the picture is lighter now.', 8000); };
   const audio = new AudioEngine(line);
   scene.onLightning = (d) => audio.thunder(d);
 
@@ -155,6 +160,7 @@ async function start() {
     share: () => void copy(createShareableUrl({ ...store.getState(), byClock: false }), 'Link copied. It opens with your window, lamp, light and timer.'),
     postcard: () => { const s = store.getState(), i = s.stationIndex; scene.render(0, s); audio.shutter(); postcard.show(scene.canvas, scene.windowOnCanvas(), i, s.phase === 'station' ? null : `${STATIONS[i].name} to ${STATIONS[nextIndex()].name}`, { dawn: 'dawn', day: 'afternoon', dusk: 'dusk', night: 'night' }[s.time]); },
   });
+  const light = document.getElementById('light') as HTMLInputElement; light.checked = kept(LIGHT); light.addEventListener('change', () => { keep(LIGHT, light.checked ? '1' : ''); scene.setLight(light.checked); });
   try { if ('Notification' in window && Notification.permission === 'granted' && localStorage.getItem(TELL)) { tellMe = true; const box = document.getElementById('notify') as HTMLInputElement | null; if (box) box.checked = true; } } catch { /* private window */ }
   scene.onView = (v) => controls.view(v, scene.layout); controls.leaning(false);
   scene.onLayout = (l) => controls.place(l); controls.place(scene.layout);
@@ -208,10 +214,10 @@ async function start() {
   }
   let then = performance.now();
   const step = (now: number) => { const dt = Math.max(0, Math.min(120, (now - then) / 1000)); then = now; advance(dt); return Math.min(dt, 0.1); };
-  const frame = (now: number) => { scene.render(step(now), store.getState()); requestAnimationFrame(frame); };
+  const frame = (now: number) => { if (scene.due(now)) scene.frame(now, step(now), store.getState()); requestAnimationFrame(frame); };
   requestAnimationFrame(frame);
   // Frames stop in a background tab, but the train must not.
-  setInterval(() => { if (document.hidden) step(performance.now()); }, 500);
+  setInterval(() => { if (document.hidden || performance.now() - then > 900) step(performance.now()); }, 500);
 
   const t = tally(rides, Date.now()), here = STATIONS[store.getState().stationIndex], tour = new URLSearchParams(location.search).get('mode') === 'showcase';
   const q = joining && whereIs(joining, Date.now());

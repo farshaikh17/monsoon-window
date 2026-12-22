@@ -124,6 +124,7 @@ export class Controls {
       </ul>
       <dl>${[['W', 'Window'], ['L', 'Lamp'], ['D', 'Time of day'], ['P', 'Rain'], ['S', 'Speed'], ['T', 'Radio'], ['V', 'Lean in'], ['B', 'Ticket book'], ['C', 'Postcard'], ['G', 'Change train'], ['Space', 'Pull the chain'], ['H', 'Horn'], ['M', 'Mute'], ['R', 'Still view'], ['F', 'Hide the controls']].map(([k, v]) => `<div><dt><kbd>${k}</kbd></dt><dd>${v}</dd></div>`).join('')}</dl>
       <label class="check"><input type="checkbox" id="still" /> Still view: no moving scenery or lightning</label>
+      <label class="check"><input type="checkbox" id="light" /> Light picture: softer, and easier on this computer</label>
       ${'Notification' in window && !import.meta.env.VITE_PREVIEW ? '<label class="check"><input type="checkbox" id="notify" /> Tell me when the train comes in, even if I am in another tab</label>' : ''}
       <form method="dialog"><button class="go">Close</button></form>`;
     document.body.appendChild(help);
