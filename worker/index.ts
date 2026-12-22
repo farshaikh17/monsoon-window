@@ -87,7 +87,7 @@ function handleMcpRpc(body: JsonRpcRequest, origin: string) {
           },
           serverInfo: {
             name: 'monsoon-window-cloud-mcp',
-            version: '6.0.0',
+            version: '6.0.1',
           },
         },
       };
@@ -302,7 +302,7 @@ export default {
         {
           status: 'ok',
           app: 'monsoon-window',
-          version: '6.0.0',
+          version: '6.0.1',
           mcpEndpoint: `${url.origin}/mcp`,
           showcaseUrl: `${url.origin}/?mode=showcase`,
         },
@@ -315,7 +315,7 @@ export default {
         return Response.json(
           {
             name: 'monsoon-window-cloud-mcp',
-            version: '6.0.0',
+            version: '6.0.1',
             protocol: 'MCP JSON-RPC 2.0 over HTTP POST',
             endpoint: `${url.origin}/mcp`,
             tools: ['get_compartment_presets', 'create_monsoon_preset', 'open_monsoon_window'],

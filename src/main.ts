@@ -108,7 +108,7 @@ async function start() {
     store.setState({ stopRequested: true, speed: store.getState().speed === 'idle' ? 'cruising' : store.getState().speed });
   }
   function arrived() {
-    if (store.getState().zen && store.getState().openEnded) { const i = nextIndex(); stopAsked = false; poured = false; roamed = 0; saveStation(i); store.setState({ phase: 'station', stationIndex: i, stopRequested: false }); scene.setBoards(i); return; }
+    if (store.getState().zen && store.getState().openEnded) { const i = nextIndex(); stopAsked = false; poured = false; roamed = 0; if (!fromHome) saveStation(i); store.setState({ phase: 'station', stationIndex: i, stopRequested: false }); scene.setBoards(i); return; }
     if (store.getState().zen) setZen(false);
     const s = store.getState(), i = nextIndex(), full = !s.openEnded && (!s.stopRequested || s.timerRemainingSeconds <= 0), minutes = full ? s.timerDurationMinutes - missed : Math.floor((s.openEnded ? ridden : s.timerDurationMinutes * 60 - s.timerRemainingSeconds) / 60), ride = newRide(minutes);
     rides.push(ride); saveRides(rides); lean(false); void stayAwake(false); void show.stamp(ride, rides.length); tell(`Arrived at ${STATIONS[i].name}`, minutes ? `${describeMinutes(minutes)} ridden${ride.task ? `: ${ride.task}` : ''}` : 'Your ticket is stamped.');
@@ -141,11 +141,11 @@ async function start() {
   function lean(on = scene.leanTo === 0) { scene.leanTo = on ? 1 : 0; controls.leaning(on); }
   function toggleRadio() { void sound().then(() => { const on = !store.getState().radio; audio.knob(); store.setState({ radio: on }); if (on) showToast(`On the radio: raga ${RAGAS[store.getState().time].name}`); }); }
   function takeSeat() {
-    if (gift) { const id = gift.id; gift = undefined; startMood(id); fromHome = true; return; }
+    if (gift) { startMood(gift.id); return; }
     void sound().then(() => { if (store.getState().phase === 'station') audio.announce(store.getState().stationIndex, 0.8); }); scene.leanTo = 0; scene.halt = 0; controls.welcome('', false); if (!joining) { controls.welcomeAboard(); return; } const q = whereIs(joining, Date.now()); store.setTimerDuration(joining.minutes); store.setState({ openEnded: false, speed: 'cruising' });
     if (q.state === 'waiting') waitFor(joining.departs); else if (q.state === 'running') void board(q.seconds); else showToast('That train has come in. You can board the next one.', 5000); joining = null;
   }
-  let joining = invite, zenRide = false, before: Partial<CompartmentState> = {}, mood = '', fromHome = false, roamed = 0, shone = 0, passing = false;
+  let joining = invite, zenRide = false, before: Partial<CompartmentState> = {}, seat = -1, mood = '', fromHome = false, roamed = 0, shone = 0, passing = false;
   const ZEN_MIX = 'monsoon-window.zenmix';
   /** The passenger's own balance for resting, once they have set one. */
   const restMix = (own: Mix): Mix => { try { const m = JSON.parse(localStorage.getItem(ZEN_MIX) ?? 'null'); return m && [m.rain, m.train, m.music].every((n) => typeof n === 'number' && n >= 0 && n <= 1) ? { ...own, rain: m.rain, train: m.train, music: m.music } : own; } catch { return own; } };
@@ -155,7 +155,7 @@ async function start() {
     leave: () => setZen(false), sound: (level, s) => audio.fade(level, s), rest: (on) => { void stayAwake(!on); if (!on) then = performance.now(); } });
   /** Zen: straight to the window, moving, with nothing asked of you. */
   function setZen(on = !store.getState().zen) {
-    const s = store.getState(); if (on === s.zen) return;
+    const s = store.getState(); if (on === s.zen) return; if (on && gift) { startMood(gift.id); return; }
     if (on) {
       if (document.body.classList.contains('opening')) { controls.welcome('', false); joining = null; }
       void sound(); audio.hush(); endHalt(); endWait(); void show.putAway(); remember(s); mood = ''; fromHome = false; roamed = 0; passing = false; document.body.classList.remove('bare');
@@ -163,15 +163,22 @@ async function start() {
       if (s.phase === 'station') { zenRide = !s.openEnded; store.setState({ openEnded: true, legs: 1 }); void board(); }
       lean(true); zen.enter(!store.getState().openEnded);
     } else {
-      zen.leave(); store.setState({ zen: false, ...before, ...(before.byClock ? { time: lightAt(new Date()) } : {}) }); saveStation(store.getState().stationIndex);
+      zen.leave(); store.setState({ zen: false, ...before, ...(fromHome ? {} : { rain: s.rain }), ...(before.byClock ? { time: lightAt(new Date()) } : {}) }); if (!fromHome) saveStation(store.getState().stationIndex);
       if (fromHome) home(); else { if (zenRide && store.getState().phase === 'station') { zenRide = false; store.setState({ openEnded: false }); } lean(false); controls.focusZen(); }
     }
   }
-  const remember = (s: CompartmentState) => { before = { radio: s.radio, mix: s.mix, byClock: s.byClock, lamp: s.lamp, window: s.window }; };
+  const remember = (s: CompartmentState) => { before = { radio: s.radio, mix: s.mix, byClock: s.byClock, time: s.time, rain: s.rain, lamp: s.lamp, window: s.window }; };
+  /** A view is a trip out and back: the passenger's own seat, light and weather wait for them. */
+  function keepSeat() {
+    const s = store.getState(); remember(s); seat = s.stationIndex; if (!gift) return;
+    seat = savedStation(); before = { ...before, byClock: taste.byClock ?? true, time: taste.time ?? 'day', window: taste.window ?? 'open', lamp: taste.lamp ?? 'off', rain: weatherAt(seat, taste.rain ?? routeOf(seat).sky[0]) }; gift = undefined;
+  }
+  function decline() { if (!gift && !joining) return; if (gift) { keepSeat(); store.setState({ ...before, ...(before.byClock ? { time: lightAt(new Date()) } : {}) }); } joining = null; home(); }
   /** One tap from anywhere to a calm view, already moving. */
   function startMood(id: string) {
     const m = moodById(id); if (!m) return; const s = store.getState();
-    if (!s.zen) { remember(s); zenRide = !s.openEnded; fromHome = document.body.classList.contains('opening'); }
+    if (!s.zen) { fromHome = document.body.classList.contains('opening'); if (fromHome) keepSeat(); else remember(s); zenRide = !s.openEnded; }
+    gift = undefined;
     controls.welcome('', false); void sound(); audio.hush(); endHalt(); endWait(); joining = null; void show.putAway(); timer.reset(); void stayAwake(true); document.body.classList.remove('bare');
     mood = m.id; stopAsked = false; ridden = roamed = shone = 0; passing = false; scene.halt = 0;
     line.moveTo(m.station); line.depart(); line.cutTo(m.x); void scene.travel(m.station, true); const mix = restMix(m.mix);
@@ -182,8 +189,8 @@ async function start() {
   }
   /** Back to the first screen, with the train at a platform again. */
   function home() {
-    const i = store.getState().stationIndex; stopAsked = false; line.moveTo(i); void scene.travel(i, true); void stayAwake(false); audio.quiet(); if (zenRide) { zenRide = false; store.setState({ openEnded: false }); }
-    store.setState({ phase: 'station', stopRequested: false }); scene.leanTo = 1; controls.welcome('Take a window seat on an Indian train. Rest your eyes, or work until the next station.', true, '', 'Where would you like to go?');
+    const i = seat < 0 ? store.getState().stationIndex : seat; seat = -1; stopAsked = false; document.body.classList.remove('settled'); line.moveTo(i); void scene.travel(i, true); void stayAwake(false); audio.quiet(); if (zenRide) { zenRide = false; store.setState({ openEnded: false }); }
+    store.setState({ phase: 'station', stationIndex: i, stopRequested: false }); scene.leanTo = 1; controls.welcome('Take a window seat on an Indian train. Rest your eyes, or work until the next station.', true, rides.length ? `Continue from ${STATIONS[i].name}` : '', rides.length ? 'Or go somewhere else' : 'Where would you like to go?');
   }
   /** In Zen the train looks after itself: on down the line, a short stand at each station, and away again. */
   function roam(dt: number) {
@@ -228,7 +235,7 @@ async function start() {
     sip: () => { void sound(); if (scene.chaiFill <= 0.05) { if (store.getState().phase === 'station') { poured = false; scene.halt = Math.max(scene.halt, 13); audio.callChai(store.getState().stationIndex); } else showToast('The glass is empty. The chai seller is at the next station.'); return; } audio.sip(); scene.chaiFill = Math.max(0, scene.chaiFill - 0.2); },
     horn: () => { void sound().then(() => audio.horn()); },
     goTo, clock: () => store.setState({ byClock: true, time: lightAt(new Date()) }),
-    toggleRadio, openBook: () => book.show(), lean: () => lean(), zen: () => { if (!zen.close()) setZen(); }, mood: (id) => { gift = undefined; startMood(id); }, send: () => void send(gift?.id), decline: () => { gift = undefined; joining = null; }, install: () => { void offer?.prompt(); offer = null; offerButton(false); }, trains: () => shed.show(), takeSeat, notify: (on) => void notify(on), cycleTime, departures: () => departures.show(), invite: inviteFriend,
+    toggleRadio, openBook: () => book.show(), lean: () => lean(), zen: () => { if (!zen.close()) setZen(); }, mood: (id) => startMood(id), send: () => void send(gift?.id), decline, install: () => { void offer?.prompt(); offer = null; offerButton(false); }, trains: () => shed.show(), takeSeat, notify: (on) => void notify(on), cycleTime, departures: () => departures.show(), invite: inviteFriend,
     share: () => void copy(createShareableUrl({ ...store.getState(), byClock: false }), 'Link copied. It opens at this station, with your weather and timer.'),
     postcard: () => { const s = store.getState(), i = s.stationIndex; scene.render(0, s); audio.shutter(); postcard.show(scene.canvas, scene.windowOnCanvas(), i, s.phase === 'station' ? null : `${STATIONS[i].name} to ${STATIONS[nextIndex()].name}`, { dawn: 'dawn', day: 'afternoon', dusk: 'dusk', night: 'night' }[s.time]); },
   });
@@ -298,6 +305,8 @@ async function start() {
   if (gift && !tour) { scene.lean = scene.leanTo = 1; controls.welcome(`${gift.name}. ${gift.say}.`, true, 'Take the window seat'); }
   else if (joining && q && !tour) { scene.lean = scene.leanTo = 1; const to = STATIONS[nextIndex()].name, m = Math.round(q.seconds / 60); controls.welcome(q.state === 'gone' ? `The train you were invited on has come in at ${to}. Another is standing at ${here.name}.` : q.state === 'waiting' ? `Someone has kept you a seat on the ${joining.minutes} minute train from ${here.name} to ${to}. It leaves in ${m < 1 ? 'under a minute' : m === 1 ? 'a minute' : `${m} minutes`}.` : `Someone has kept you a seat on the train from ${here.name} to ${to}. It left ${m < 1 ? 'just now' : m === 1 ? 'a minute ago' : `${m} minutes ago`}, and you can still catch it.`, true, q.state === 'gone' ? 'Take your seat' : 'Join them'); }
   else if (!tour) { scene.lean = scene.leanTo = 1; if (t.rides || preset.stationIndex !== undefined) controls.welcome(t.rides && preset.stationIndex === undefined ? `Welcome back. Your train is standing at ${here.name}${t.minutes ? `, ${describeMinutes(t.minutes)} into your journey` : ''}.` : `${routeOf(preset.stationIndex ?? 0).name}. Your seat is at ${here.name}. Choose how long to work, and the train arrives when your time is up.`, true, `${t.rides && preset.stationIndex === undefined ? 'Continue' : 'Start'} from ${here.name}`, preset.stationIndex === undefined ? 'Or go somewhere else' : ''); else controls.welcome('Take a window seat on an Indian train. Rest your eyes, or work until the next station.', true, '', 'Where would you like to go?'); }
+  // The first picture can take a slow machine a few seconds. Open on the view, never on black.
+  for (let i = 0; i < 250 && !scene.shown && !document.hidden; i++) await new Promise((r) => setTimeout(r, 40));
   document.body.classList.add('ready');
   if (tour) showcase();
   /** Hands-free tour for demos: rides on its own until someone touches it. */

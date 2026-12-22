@@ -127,6 +127,8 @@ export class SceneRenderer {
   onLost: (forGood: boolean) => void = () => {};
   private losses = 0; private built = false; private fence: WebGLSync | null = null;
 
+  /** True once the first few pictures are truly drawn, so the page can open on them. */
+  shown = false;
   /** Whether to draw now. False while the last frame is still being drawn, or the chip is owed a rest. */
   due(now: number) {
     const gl = this.gl; if (!this.built || this.busy || gl.isContextLost()) return false;
@@ -137,8 +139,11 @@ export class SceneRenderer {
     return this.pace.due(now);
   }
   /** Draws, and leaves a mark that tells us when the chip has finished. */
-  frame(now: number, dt: number, state: CompartmentState) { if (this.resharpen) this.sharpness(); // changing size empties the canvas, so only just before drawing
-    this.pace.started(now); this.render(dt, state); const gl = this.gl; this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); }
+  frame(now: number, dt: number, state: CompartmentState) { const fresh = this.resharpen || !this.shown; if (this.resharpen) this.sharpness(); // changing size empties the canvas, so only just before drawing
+    this.pace.started(now); this.render(dt, state); const gl = this.gl;
+    // Safari calls a picture finished before it is. Reading one dot back makes it wait, so a new or resized picture never shows as black.
+    if (fresh) { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); this.shown = this.frames > 2; }
+    this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); }
   setLight(on: boolean) { if (on) { if (this.pace.limit(0)) this.resharpen = true; } else this.pace.limit(LEVELS.length - 1); }
 
   private async build() {

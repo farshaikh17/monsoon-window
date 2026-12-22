@@ -18,7 +18,7 @@ export class AudioEngine {
   constructor(private line: Line) {}
 
   async init(): Promise<boolean> {
-    if (this.ctx) { if (this.ctx.state === 'suspended') await this.ctx.resume(); return true; }
+    if (this.ctx) { if (this.ctx.state !== 'running') await this.ctx.resume(); return true; }
     try {
       const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       const ctx = new Ctor(); void ctx.resume();
