@@ -2,8 +2,6 @@
 
 > An interactive cozy Indian railway compartment soundscape and illustrated focus space. Open the window, pull the brass reading lamp cord, and watch the scenery shift from dusk into nighttime monsoon rain.
 
-![Monsoon Window Compartment](https://raw.githubusercontent.com/user/monsoon-window/main/preview.png)
-
 ## 📖 Visual Walkthrough
 
 Monsoon Window places you on Lower Berth #37 of an Indian Railways coach rolling through the lush Western Ghats / Konkan Coast during a steady monsoon twilight. Every element on screen acts as an organic control for both the image and the procedural soundscape:
@@ -27,8 +25,9 @@ Monsoon Window places you on Lower Berth #37 of an Indian Railways coach rolling
 
 ### Run Locally
 ```bash
-# 1. Clone repository or navigate to directory
-cd C:\Users\admin\.gemini\antigravity\scratch\monsoon-window
+# 1. Clone the repository
+git clone https://github.com/farshaikh17/monsoon-window.git
+cd monsoon-window
 
 # 2. Install dependencies (instant, minimal footprint)
 npm install
