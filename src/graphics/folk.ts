@@ -6,11 +6,11 @@ export function volume(c: Ctx, w: number, h: number, k = 1) {
   c.save(); c.globalCompositeOperation = 'source-atop'; let g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, `rgba(10,16,30,${0.34 * k})`); g.addColorStop(0.55, 'rgba(10,16,30,0)'); g.addColorStop(1, `rgba(255,250,226,${0.16 * k})`); c.fillStyle = g; c.fillRect(0, 0, w, h);
   g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, `rgba(255,255,240,${0.14 * k})`); g.addColorStop(0.4, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(12,18,24,${0.32 * k})`); c.fillStyle = g; c.fillRect(0, 0, w, h); c.restore();
 }
-const SKIN = ['rgb(128,84,58)', 'rgb(104,66,46)', 'rgb(146,98,68)'];
+export const SKIN = ['rgb(128,84,58)', 'rgb(104,66,46)', 'rgb(146,98,68)'];
 type P = [number, number];
 /** A tapered limb through a few points, in fractions of the drawing's height. */
-function strand(c: Ctx, h: number, ox: number, pts: P[], width: number, col: string) { c.strokeStyle = col; c.lineWidth = h * width; c.lineCap = c.lineJoin = 'round'; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(ox + x * h, y * h) : c.moveTo(ox + x * h, y * h))); c.stroke(); }
-function head(c: Ctx, h: number, x: number, y: number, skin: string, hair: 'man' | 'bun' | 'cap' | 'turban', r = 0.058) {
+export function strand(c: Ctx, h: number, ox: number, pts: P[], width: number, col: string) { c.strokeStyle = col; c.lineWidth = h * width; c.lineCap = c.lineJoin = 'round'; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(ox + x * h, y * h) : c.moveTo(ox + x * h, y * h))); c.stroke(); }
+export function head(c: Ctx, h: number, x: number, y: number, skin: string, hair: 'man' | 'bun' | 'cap' | 'turban', r = 0.058) {
   c.fillStyle = skin; c.beginPath(); c.ellipse(x, y * h, r * h * 0.8, r * h, 0, 0, 7); c.fill(); c.fillStyle = hair === 'turban' ? 'rgb(226,118,40)' : hair === 'cap' ? 'rgb(178,34,30)' : 'rgb(22,18,18)';
   c.beginPath(); c.ellipse(x - r * h * 0.06, (y - r * 0.42) * h, r * h * 0.88, r * h * 0.68, 0, Math.PI, Math.PI * 2.05); c.fill(); if (hair === 'bun') { c.beginPath(); c.arc(x - r * h * 0.9, y * h, r * h * 0.45, 0, 7); c.fill(); } if (hair === 'turban') { c.beginPath(); c.ellipse(x, (y - r * 0.75) * h, r * h * 1.15, r * h * 0.55, -0.12, 0, 7); c.fill(); }
 }
@@ -18,14 +18,14 @@ export const brolly = (c: Ctx, x: number, y: number, r: number, col: string) => 
   c.fillStyle = col; c.beginPath(); c.moveTo(x - r, y); c.bezierCurveTo(x - r * 0.85, y - r * 0.72, x + r * 0.85, y - r * 0.72, x + r, y); for (let i = 3; i >= 0; i--) c.quadraticCurveTo(x - r + (i + 0.5) * r * 0.5, y - r * 0.12, x - r + i * r * 0.5, y); c.fill();
   const g = c.createLinearGradient(x - r, 0, x + r, 0); g.addColorStop(0, 'rgba(0,0,0,.35)'); g.addColorStop(0.6, 'rgba(255,255,255,.12)'); g.addColorStop(1, 'rgba(255,255,255,.02)'); c.fillStyle = g; c.fill(); c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = r * 0.02; for (const k of [-0.5, 0, 0.5]) { c.beginPath(); c.moveTo(x, y - r * 0.54); c.quadraticCurveTo(x + k * r * 0.8, y - r * 0.42, x + k * r, y - r * 0.05); c.stroke(); }
 };
-function sari(c: Ctx, h: number, x: number, col: string, trim: string, blouse: string, step = 0) {
+export function sari(c: Ctx, h: number, x: number, col: string, trim: string, blouse: string, step = 0) {
   const g = c.createLinearGradient(x - 0.12 * h, 0, x + 0.12 * h, 0); g.addColorStop(0, col); g.addColorStop(1, col); c.fillStyle = g;
   c.beginPath(); c.moveTo(x - 0.062 * h, 0.4 * h); c.bezierCurveTo(x - 0.1 * h, 0.55 * h, x - 0.105 * h, 0.8 * h, x - (0.1 + step * 0.02) * h, 0.965 * h); c.lineTo(x + (0.09 + step * 0.03) * h, 0.965 * h); c.bezierCurveTo(x + 0.1 * h, 0.78 * h, x + 0.09 * h, 0.55 * h, x + 0.055 * h, 0.4 * h); c.fill();
   c.strokeStyle = 'rgba(0,0,0,.24)'; c.lineWidth = h * 0.005; for (let i = 0; i < 7; i++) { c.beginPath(); c.moveTo(x + (-0.03 + i * 0.012) * h, 0.5 * h); c.quadraticCurveTo(x + (-0.05 + i * 0.02) * h, 0.75 * h, x + (-0.07 + i * 0.025) * h, 0.955 * h); c.stroke(); }
   c.fillStyle = trim; c.fillRect(x - 0.1 * h, 0.945 * h, 0.195 * h, 0.018 * h); c.fillStyle = blouse; c.beginPath(); c.roundRect(x - 0.068 * h, 0.255 * h, 0.13 * h, 0.15 * h, 0.035 * h); c.fill();
   c.fillStyle = col; c.beginPath(); c.moveTo(x - 0.066 * h, 0.25 * h); c.lineTo(x - 0.005 * h, 0.248 * h); c.quadraticCurveTo(x + 0.07 * h, 0.35 * h, x + 0.066 * h, 0.45 * h); c.lineTo(x - 0.05 * h, 0.45 * h); c.fill(); c.strokeStyle = trim; c.lineWidth = h * 0.009; c.beginPath(); c.moveTo(x - 0.005 * h, 0.248 * h); c.quadraticCurveTo(x + 0.07 * h, 0.35 * h, x + 0.066 * h, 0.45 * h); c.stroke();
 }
-function man(c: Ctx, h: number, x: number, shirt: string, legs: string, skin: string, lungi: boolean, step = 0.03) {
+export function man(c: Ctx, h: number, x: number, shirt: string, legs: string, skin: string, lungi: boolean, step = 0.03) {
   if (lungi) { c.fillStyle = legs; c.beginPath(); c.moveTo(x - 0.06 * h, 0.5 * h); c.lineTo(x - 0.078 * h, 0.9 * h); c.lineTo(x + 0.082 * h, 0.9 * h); c.lineTo(x + 0.06 * h, 0.5 * h); c.fill(); c.strokeStyle = 'rgba(0,0,0,.22)'; c.lineWidth = h * 0.006; for (const k of [-0.03, 0.01, 0.04]) { c.beginPath(); c.moveTo(x + k * h * 0.5, 0.52 * h); c.lineTo(x + k * h, 0.89 * h); c.stroke(); } for (const k of [-0.035, 0.035]) strand(c, h, x, [[k, 0.9], [k, 0.965], [k + 0.025, 0.972]], 0.026, skin); }
   else for (const k of [-1, 1]) { strand(c, h, x, [[0.028 * k, 0.51], [0.032 * k + step * k * 0.5, 0.73], [0.03 * k + step * k, 0.95]], 0.056, legs); strand(c, h, x, [[0.03 * k + step * k, 0.965], [0.055 * k + step * k + 0.012, 0.968]], 0.026, 'rgb(36,30,28)'); }
   c.fillStyle = shirt; c.beginPath(); c.moveTo(x - 0.075 * h, 0.27 * h); c.quadraticCurveTo(x, 0.235 * h, x + 0.075 * h, 0.27 * h); c.lineTo(x + 0.068 * h, 0.55 * h); c.lineTo(x - 0.066 * h, 0.55 * h); c.fill(); c.strokeStyle = 'rgba(0,0,0,.16)'; c.lineWidth = h * 0.005; c.beginPath(); c.moveTo(x + 0.004 * h, 0.27 * h); c.lineTo(x + 0.004 * h, 0.54 * h); c.stroke();

@@ -8,6 +8,10 @@ import readline from 'node:readline';
 const APP_URI = 'ui://monsoon-window/app.html';
 const DEFAULT_LIVE_URL = process.env.MONSOON_LIVE_URL || 'https://monsoon-window.farshaikh17.workers.dev';
 
+const WEATHERS = ['easing', 'steady', 'downpour', 'clear', 'fog', 'snow', 'bright', 'dust'];
+/** The first station of each railway. */
+const JOURNEYS = { konkan: 0, nilgiri: 13, pamban: 21, desert: 27, kashmir: 36 };
+
 function buildPresetHash(args = {}) {
   const w = ['closed', 'half', 'open'].includes(String(args.window)) ? String(args.window) : 'open';
   const l = ['off', 'on'].includes(String(args.lamp)) ? String(args.lamp) : 'on';
@@ -17,9 +21,10 @@ function buildPresetHash(args = {}) {
   const rm = args.reducedMotion === true ? '1' : '0';
   const t = typeof args.timerMinutes === 'number' ? Math.max(1, Math.min(120, Math.round(args.timerMinutes))) : 25;
   const d = ['dawn', 'day', 'dusk', 'night'].includes(String(args.time)) ? `&d=${String(args.time)}` : '';
-  const p = ['easing', 'steady', 'downpour'].includes(String(args.rain)) ? `&p=${String(args.rain)}` : '';
+  const p = WEATHERS.includes(String(args.rain)) ? `&p=${String(args.rain)}` : '';
   const r = typeof args.radio === 'boolean' ? `&r=${args.radio ? 1 : 0}` : '';
-  return `#w=${w}&l=${l}&s=${s}&m=${m}&v=${v}&rm=${rm}&t=${t}${d}${p}${r}`;
+  const a = Object.hasOwn(JOURNEYS, String(args.journey)) ? `&a=${JOURNEYS[String(args.journey)]}` : '';
+  return `#w=${w}&l=${l}&s=${s}&m=${m}&v=${v}&rm=${rm}&t=${t}${d}${p}${r}${a}`;
 }
 
 function buildMcpAppHtml(targetUrl) {
@@ -92,7 +97,8 @@ function handleMessage(msg) {
                   lamp: { type: 'string', enum: ['off', 'on'] },
                   speed: { type: 'string', enum: ['idle', 'cruising', 'express'] },
                   time: { type: 'string', enum: ['dawn', 'day', 'dusk', 'night'], description: 'Time of day outside' },
-                  rain: { type: 'string', enum: ['easing', 'steady', 'downpour'], description: 'How hard it is raining' },
+                  rain: { type: 'string', enum: WEATHERS, description: 'The weather: light rain, steady rain, downpour, clear sky, fog, snowfall, sun on snow, or dust storm. Snow is only in Kashmir and dust only in the desert; a railway without the weather you ask for shows its usual one' },
+                  journey: { type: 'string', enum: Object.keys(JOURNEYS), description: 'Which railway to ride: the Konkan coast, the Nilgiri hills, the Pamban sea bridge, the Rajasthan desert, or the Kashmir valley' },
                   radio: { type: 'boolean', description: 'Play the radio: flute and santoor over a drone' },
                   timerMinutes: { type: 'number' },
                 },
@@ -115,7 +121,8 @@ function handleMessage(msg) {
                   lamp: { type: 'string', enum: ['off', 'on'] },
                   speed: { type: 'string', enum: ['idle', 'cruising', 'express'] },
                   time: { type: 'string', enum: ['dawn', 'day', 'dusk', 'night'], description: 'Time of day outside' },
-                  rain: { type: 'string', enum: ['easing', 'steady', 'downpour'], description: 'How hard it is raining' },
+                  rain: { type: 'string', enum: WEATHERS, description: 'The weather: light rain, steady rain, downpour, clear sky, fog, snowfall, sun on snow, or dust storm. Snow is only in Kashmir and dust only in the desert; a railway without the weather you ask for shows its usual one' },
+                  journey: { type: 'string', enum: Object.keys(JOURNEYS), description: 'Which railway to ride: the Konkan coast, the Nilgiri hills, the Pamban sea bridge, the Rajasthan desert, or the Kashmir valley' },
                   radio: { type: 'boolean', description: 'Play the radio: flute and santoor over a drone' },
                   timerMinutes: { type: 'number' },
                 },

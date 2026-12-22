@@ -12,7 +12,7 @@ export class AudioEngine {
   private nextJoint = 0; private nextFrog = 0; private nextBird = 0; private nextCricket = 0; private state: CompartmentState | null = null;
 
   /** The train on the other track, if there is one. */
-  meet: Meet | null = null; private passing!: GainNode; private sea!: GainNode; private bell!: GainNode; private bellPan!: StereoPannerNode; private nextBell = 0; private nextClack = 0;
+  meet: Meet | null = null; private passing!: GainNode; private sea!: GainNode; private wind!: GainNode; private windTone!: BiquadFilterNode; private bell!: GainNode; private bellPan!: StereoPannerNode; private nextBell = 0; private nextClack = 0;
 
   constructor(private line: Line) {}
 
@@ -42,6 +42,7 @@ export class AudioEngine {
       this.roar = gain(0, this.trainOut); loop(this.pink, 0.55).connect(filter('bandpass', 420, this.roar, 0.5)); this.roar.connect(this.tunnelSend);
       this.passing = gain(0, this.trainOut); loop(this.pink, 0.8).connect(filter('bandpass', 760, this.passing, 0.4)); loop(this.brown, 1.2).connect(filter('lowpass', 260, this.passing)); this.passing.connect(gain(0.35, this.inside));
       this.sea = gain(0, this.outside); loop(this.pink, 0.42).connect(filter('lowpass', 720, this.sea));
+      this.wind = gain(0, this.outside); this.windTone = filter('bandpass', 420, this.wind, 1.1); loop(this.pink, 0.7).connect(this.windTone);
       this.bellPan = ctx.createStereoPanner(); this.bellPan.connect(this.outside); this.bell = gain(0, this.bellPan);
       this.hum = gain(0, this.inside);
       for (const [f, a] of [[100, 1], [200, 0.35], [300, 0.15]]) { const o = ctx.createOscillator(); o.frequency.value = f; o.connect(gain(a, this.hum)); o.start(); }
@@ -66,7 +67,7 @@ export class AudioEngine {
     const t = c.currentTime, v = this.line.v, k = Math.min(1, v / 25), dark = this.line.tunnelDepth(), open = s.window === 'closed' ? 0 : s.window === 'half' ? 0.55 : 1;
     const to = (p: AudioParam, x: number, tc = 0.25) => p.setTargetAtTime(x, t, tc);
     to(this.muffle.frequency, calculateWindowFilterCutoff(s.window) * (dark > 0.5 ? 0.75 : 1), 0.16);
-    const wet = (s.mix.rain / 0.8) * (s.rain === 'easing' ? 0.42 : s.rain === 'steady' ? 1 : 1.55), going = s.mix.train / 0.7;
+    const wet = (s.mix.rain / 0.8) * (({ easing: 0.42, steady: 1, downpour: 1.55 } as Record<string, number>)[s.rain] ?? 0), going = s.mix.train / 0.7;
     to(this.rain.gain, (0.42 + open * 0.3) * (1 - dark * 0.93) * wet, 0.6);
     to(this.patter.gain, (0.55 - open * 0.15) * (1 - dark) * wet, 0.6);
     to(this.trainIn.gain, going); to(this.trainOut.gain, going);
@@ -75,6 +76,9 @@ export class AudioEngine {
     to(this.tunnelSend.gain, dark * 0.9);
     const near = this.meet?.near(this.line) ?? 0; to(this.passing.gain, near * near * 1.5, 0.07);
     if (near > 0.4 && t > this.nextClack) { this.joint(t + 0.02, near * 0.55); this.joint(t + 0.1, near * 0.45); this.nextClack = t + 0.3; }
+    // Wind, which is all there is to hear when it is not raining.
+    const land = this.line.leg.land, blow = s.rain === 'dust' ? 1 : s.rain === 'snow' ? 0.42 : land === 'desert' ? 0.32 : s.rain === 'bright' ? 0.24 : s.rain === 'clear' ? 0.14 : s.rain === 'fog' ? 0.08 : 0, gust = 0.55 + 0.3 * Math.sin(t * 0.31) + 0.15 * Math.sin(t * 0.83 + 2);
+    to(this.wind.gain, blow * gust * (s.mix.rain / 0.8) * (0.5 + open * 0.5) * (1 - dark), 0.7); to(this.windTone.frequency, 300 + 340 * gust * (0.5 + blow), 0.7);
     // Waves come in and draw back.
     to(this.sea.gain, this.line.leg.land === 'coast' ? (0.34 + 0.3 * Math.pow(Math.sin(t * 0.42) * 0.5 + 0.5, 2) + 0.1 * Math.sin(t * 0.97)) * (this.line.onBridge() ? 1.2 : 0.8) : 0, 0.7);
     // The bell at a level crossing drops in pitch as it goes by.
@@ -91,9 +95,9 @@ export class AudioEngine {
       this.nextJoint += gap;
     }
     this.radio.schedule(t, document.hidden ? 2.6 : 0.4, s.time);
-    if (s.time === 'dawn' || (s.time === 'day' && s.rain === 'easing')) { if (t > this.nextBird && dark < 0.1) { if (v < 9) this.koel(t + 0.1); this.nextBird = t + 9 + Math.random() * 16; } }
-    if (s.time === 'night' && v < 7 && s.rain !== 'downpour' && t > this.nextCricket) { this.cricket(t + 0.05); this.nextCricket = t + 0.55 + Math.random() * 0.5; }
-    if (v < 1.5 && s.time !== 'day' && t > this.nextFrog) { this.frog(t + 0.05); this.nextFrog = t + 0.35 + Math.random() * 1.7; }
+    if (land !== 'desert' && s.rain !== 'snow' && s.rain !== 'bright' && s.rain !== 'dust' && (s.time === 'dawn' || (s.time === 'day' && (s.rain === 'easing' || s.rain === 'clear')))) { if (t > this.nextBird && dark < 0.1) { if (v < 9) this.koel(t + 0.1); this.nextBird = t + 9 + Math.random() * 16; } }
+    if (s.time === 'night' && v < 7 && s.rain !== 'downpour' && s.rain !== 'snow' && s.rain !== 'bright' && s.rain !== 'dust' && t > this.nextCricket) { this.cricket(t + 0.05); this.nextCricket = t + 0.55 + Math.random() * 0.5; }
+    if (v < 1.5 && s.time !== 'day' && wet > 0 && land !== 'desert' && t > this.nextFrog) { this.frog(t + 0.05); this.nextFrog = t + 0.35 + Math.random() * 1.7; }
   }
 
   private env(at: number, peak: number, attack: number, decay: number, to: AudioNode) {

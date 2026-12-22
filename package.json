@@ -1,7 +1,7 @@
 {
   "name": "monsoon-window",
   "private": true,
-  "version": "3.0.1",
+  "version": "4.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -20,6 +20,7 @@
   "dependencies": {
     "@fontsource/catamaran": "^5.3.1",
     "@fontsource/khand": "^5.3.1",
-    "@fontsource/mukta": "^5.3.1"
+    "@fontsource/mukta": "^5.3.1",
+    "@fontsource/noto-nastaliq-urdu": "^5.3.1"
   }
 }

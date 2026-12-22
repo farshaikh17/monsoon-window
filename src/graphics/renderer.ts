@@ -1,5 +1,5 @@
 import type { CompartmentState, RainLevel, TimeOfDay } from '../types';
-import { STATIONS, nextStationIndex } from '../journey/stations';
+import { STATIONS, nextStationIndex, routeOf, type Land } from '../journey/stations';
 import { Line, Meet } from '../journey/world';
 import { buildAtlas, paintBoard, Atlas } from './atlas';
 import { Layout, layoutRoom, paintChai, paintCurtain, paintProps, paintRoom, Rect } from './room';
@@ -15,9 +15,33 @@ const MOODS: Record<TimeOfDay, Mood> = {
   dusk: { top: [0.17, 0.19, 0.34], hor: [0.92, 0.56, 0.42], fog: [0.50, 0.39, 0.44], light: [0.60, 0.47, 0.50], night: 0.45, glow: 0.75, density: 0.0042, mist: 0.5 },
   night: { top: [0.05, 0.075, 0.14], hor: [0.24, 0.33, 0.44], fog: [0.12, 0.18, 0.25], light: [0.33, 0.41, 0.56], night: 1, glow: 1, density: 0.0055, mist: 0.32 },
 };
-/** strength of the rain, weight of the cloud, how far the sky has broken, light let through */
-const RAIN: Record<RainLevel, [number, number, number, number]> = { easing: [0.28, 0.1, 1, 1.1], steady: [0.72, 0.5, 0, 1], downpour: [1.25, 1, 0, 0.84] };
-const PAD = 8;
+/** How each kind of weather is drawn. */
+interface Weather { rain: number; cloud: number; brk: number; light: number; clear: number; veil: number; wet: number; lying: number; snow: number; dust: number; damp: number }
+const W = (rain: number, cloud: number, brk: number, light: number, more: Partial<Weather> = {}): Weather => ({ rain, cloud, brk, light, clear: 0, veil: 0, wet: 1, lying: 0, snow: 0, dust: 0, damp: 1, ...more });
+const WEATHER: Record<RainLevel, Weather> = {
+  easing: W(0.28, 0.1, 1, 1.1), steady: W(0.72, 0.5, 0, 1), downpour: W(1.25, 1, 0, 0.84),
+  clear: W(0, 0, 0, 1, { clear: 1, wet: 0, damp: 0 }), fog: W(0, 0.4, 0, 1, { veil: 1, wet: 0.3, damp: 0.45 }),
+  snow: W(0, 0.55, 0, 1, { veil: 0.34, wet: 0, lying: 1, snow: 1, damp: 0.12 }), bright: W(0, 0, 0, 1, { clear: 1, wet: 0, lying: 1, damp: 0 }), dust: W(0, 0.3, 0, 1, { veil: 0.62, wet: 0, dust: 1, damp: 0 }),
+};
+const CLEAR: Record<TimeOfDay, Partial<Mood>> = {
+  dawn: { top: [0.24, 0.38, 0.62], hor: [1.06, 0.78, 0.56], fog: [0.84, 0.74, 0.68], light: [1.02, 0.86, 0.72], density: 0.0026, mist: 0.6 },
+  day: { top: [0.13, 0.33, 0.62], hor: [0.76, 0.89, 0.97], fog: [0.70, 0.82, 0.90], light: [1.17, 1.12, 1.0], density: 0.0014, mist: 0.1 },
+  dusk: { top: [0.15, 0.20, 0.42], hor: [1.06, 0.60, 0.36], fog: [0.66, 0.46, 0.42], light: [0.86, 0.62, 0.50], density: 0.0022, mist: 0.25 },
+  night: { top: [0.018, 0.034, 0.09], hor: [0.10, 0.17, 0.29], fog: [0.07, 0.115, 0.19], light: [0.32, 0.40, 0.58], density: 0.0026, mist: 0.12 },
+};
+/** The light of an hour, changed by the weather and the country. */
+function moodOf(time: TimeOfDay, w: RainLevel, land: Land): Mood {
+  const b = MOODS[time], m: Mood = w === 'clear' || w === 'bright' ? { ...b, ...CLEAR[time] } : { ...b }, grey = (v: V3, k: number, t: V3): V3 => { const l = (v[0] + v[1] + v[2]) / 3; return [mixN(v[0], l * t[0], k), mixN(v[1], l * t[1], k), mixN(v[2], l * t[2], k)]; };
+  if (land === 'desert' && w === 'clear') { m.fog = mixV(m.fog, [m.light[0] * 0.80, m.light[1] * 0.68, m.light[2] * 0.54], 0.55); m.hor = mixV(m.hor, [m.hor[0] * 1.08, m.hor[1] * 0.96, m.hor[2] * 0.82], 0.7); m.mist = 0; }
+  if (w === 'fog') { m.fog = grey(b.fog, 0.6, [1.0, 1.02, 1.04]); m.hor = mixV(b.hor, m.fog, 0.8); m.top = mixV(b.top, m.fog, 0.82); m.density = 0.021; m.mist = 1.5; m.light = mixV(b.light, grey(b.light, 1, [0.9, 0.92, 0.95]), 0.6); }
+  if (w === 'snow') { m.fog = grey(b.fog, 0.7, [1.06, 1.1, 1.17]); m.hor = mixV(b.hor, m.fog, 0.55); m.top = mixV(b.top, m.fog, 0.5); m.density = 0.0062; m.mist = 0.3; m.light = grey(b.light, 0.6, [0.96, 1.0, 1.08]); }
+  if (w === 'bright') { m.light = mixV(m.light, [m.light[0] * 0.97, m.light[1], m.light[2] * 1.1], 0.8); m.mist = 0.2; }
+  if (w === 'dust') { const l = (b.light[0] + b.light[1] + b.light[2]) / 3; m.fog = [l * 0.86, l * 0.65, l * 0.42]; m.hor = mixV(b.hor, m.fog, 0.8); m.top = mixV(b.top, m.fog, 0.62); m.light = [l * 1.02, l * 0.86, l * 0.66]; m.density = 0.011; m.mist = 0; }
+  return m;
+}
+/** Kashmir's boards need a typeface the others do not, so it is fetched only on the way there. */
+export const boardFonts = (i: number) => (routeOf(i).lang === 'ur' ? Promise.race([document.fonts.load('700 40px "Noto Nastaliq Urdu"', STATIONS[i].local), new Promise((r) => setTimeout(r, 3000))]) : Promise.resolve());
+const PAD = 8, SHEET = 2560;
 const mixN = (a: number, b: number, t: number) => a + (b - a) * t;
 const mixV = (a: V3, b: V3, t: number): V3 => [mixN(a[0], b[0], t), mixN(a[1], b[1], t), mixN(a[2], b[2], t)];
 
@@ -67,9 +91,9 @@ export class SceneRenderer {
   private back!: Program; private wet!: Program; private world!: Program; private sprite!: Program; private rain!: Program; private room!: Program; private prop!: Program;
   private quad!: WebGLVertexArrayObject; private inst!: WebGLVertexArrayObject; private instBuf!: WebGLBuffer;
   private data = new Float32Array(12 * 2000);
-  private atlas: Atlas; private boards: Record<number, string> = {}; private boardOrder = 0;
+  private route: string; private atlas: Atlas; private boards: Record<number, string> = {}; private boardOrder = 0;
   private atlasTex!: WebGLTexture; private worldTex!: WebGLTexture; private fbo!: WebGLFramebuffer; private reflTex!: WebGLTexture; private reflFbo!: WebGLFramebuffer; private backTex!: WebGLTexture; private backFbo!: WebGLFramebuffer; private bW = 1; private bH = 1; private backAt: [number, number, number, number] = [0, 0, 1, 1]; private backAge = 0; private wetTex!: WebGLTexture; private wetFbo!: WebGLFramebuffer; private dW = 1; private dH = 1; private fine = false; private rW = 1; private rH = 1; private bolt = 0; private boltAt: [number, number] = [0.4, 1]; private roomTex!: WebGLTexture; private propTex!: WebGLTexture; private fingerTex!: WebGLTexture; private curtTex!: WebGLTexture;
-  private props: HTMLCanvasElement; private curtain: HTMLCanvasElement; private weather: [number, number, number, number] = RAIN.steady;
+  private props: HTMLCanvasElement; private curtain: HTMLCanvasElement; private weather: Weather = WEATHER.steady;
   /** 0 seated, 1 leaning in until the window fills the screen. */
   lean = 0; leanTo = 0; private view = { x: 0, y: 0, z: 1 };
   /** Where the viewer's head is, -1 to 1, following the pointer. */
@@ -85,9 +109,9 @@ export class SceneRenderer {
     if (!gl) throw new Error('WebGL2 is not available');
     this.gl = gl;
     this.canvas.className = 'scene'; host.appendChild(this.canvas);
-    this.atlas = buildAtlas(Math.min(3072, gl.getParameter(gl.MAX_TEXTURE_SIZE))); this.props = paintProps(); this.curtain = paintCurtain(); this.weather = RAIN[state.rain];
+    this.atlas = buildAtlas(Math.min(SHEET, gl.getParameter(gl.MAX_TEXTURE_SIZE)), this.route = routeOf(state.stationIndex).id); this.props = paintProps(); this.curtain = paintCurtain(); this.weather = WEATHER[state.rain];
     this.finger.width = 768; this.finger.height = 512;
-    this.sash = this.sashFor(state); this.mood = MOODS[state.time]; this.lampK = state.lamp === 'on' ? 1 : 0;
+    this.sash = this.sashFor(state); this.mood = moodOf(state.time, state.rain, line.leg.land); this.lampK = state.lamp === 'on' ? 1 : 0;
     this.setBoards(state.stationIndex);
     this.layout = layoutRoom(Math.max(280, host.clientWidth), Math.max(300, host.clientHeight));
     this.ready = this.build();
@@ -103,16 +127,17 @@ export class SceneRenderer {
 
   /** Whether to draw now. False while the last frame is still being drawn, or the chip is owed a rest. */
   due(now: number) {
-    const gl = this.gl; if (!this.built || gl.isContextLost()) return false;
+    const gl = this.gl; if (!this.built || this.busy || gl.isContextLost()) return false;
     if (this.fence) {
       if (gl.getSyncParameter(this.fence, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
-      gl.deleteSync(this.fence); this.fence = null; if (this.pace.finished(now)) this.sharpness();
+      gl.deleteSync(this.fence); this.fence = null; if (this.pace.finished(now)) this.resharpen = true;
     }
     return this.pace.due(now);
   }
   /** Draws, and leaves a mark that tells us when the chip has finished. */
-  frame(now: number, dt: number, state: CompartmentState) { this.pace.started(now); this.render(dt, state); const gl = this.gl; this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); }
-  setLight(on: boolean) { if (on) { if (this.pace.limit(0) && this.built) this.sharpness(); } else this.pace.limit(LEVELS.length - 1); }
+  frame(now: number, dt: number, state: CompartmentState) { if (this.resharpen) this.sharpness(); // changing size empties the canvas, so only just before drawing
+    this.pace.started(now); this.render(dt, state); const gl = this.gl; this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); }
+  setLight(on: boolean) { if (on) { if (this.pace.limit(0)) this.resharpen = true; } else this.pace.limit(LEVELS.length - 1); }
 
   private async build() {
     const gl = this.gl, lost = this.losses;
@@ -140,6 +165,18 @@ export class SceneRenderer {
     const gl = this.gl; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); if (mips) gl.generateMipmap(gl.TEXTURE_2D);
   }
 
+  /** Goes to another station. A new railway has its own trees, houses and people, which take a moment to paint. */
+  async travel(index: number) {
+    this.bound = index;
+    const r = routeOf(index).id;
+    if (r !== this.route) {
+      this.route = r; this.busy = true; this.canvas.classList.add('away'); await Promise.all([new Promise((f) => setTimeout(f, 320)), boardFonts(index)]);
+      if (this.route !== r) return;
+      this.atlas = buildAtlas(Math.min(SHEET, this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE)), r); this.boards = {}; this.setBoards(this.bound); if (this.built) this.upload(this.atlasTex, this.atlas.canvas, true); this.started = false; this.busy = false; this.canvas.classList.remove('away');
+    } else if (!this.busy) this.setBoards(index);
+  }
+  private busy = false; private bound = 0;
+
   /** Paints the boards for the station we are at and the one ahead. */
   setBoards(index: number) {
     let changed = false;
@@ -163,7 +200,9 @@ export class SceneRenderer {
     this.sharpness(); this.onLayout(this.layout);
   }
   /** Sizes the pictures to what the machine can draw. */
+  private resharpen = false;
   private sharpness() {
+    this.resharpen = false;
     const gl = this.gl, { w, h, win } = this.layout, [whole, outside, far] = LEVELS[this.pace.level], dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt((whole * 1e6) / (w * h)));
     this.canvas.width = Math.round(w * dpr); this.canvas.height = Math.round(h * dpr); this.backAge = 0;
     // The world is drawn only as large as the opening, sharp enough for leaning in.
@@ -209,11 +248,11 @@ export class SceneRenderer {
   }
 
   render(dt: number, state: CompartmentState) {
-    if (!this.built || this.gl.isContextLost()) return; this.frames++;
+    if (!this.built || this.busy || this.gl.isContextLost()) return; this.frames++;
     this.t += state.reducedMotion ? dt * 0.35 : dt;
     const ease = (r: number) => 1 - Math.exp(-dt * r), snap = !this.started; this.started = true;
-    const goal = MOODS[state.time], mk = snap ? 1 : ease(0.9), m = this.mood, still = state.reducedMotion;
-    this.weather = this.weather.map((v, i) => mixN(v, RAIN[state.rain][i], snap ? 1 : ease(0.7))) as typeof this.weather;
+    const goal = moodOf(state.time, state.rain, this.line.leg.land), mk = snap ? 1 : ease(0.9), m = this.mood, still = state.reducedMotion;
+    { const to = WEATHER[state.rain], k = snap ? 1 : ease(0.7), was = this.weather; this.weather = Object.fromEntries((Object.keys(to) as (keyof Weather)[]).map((q) => [q, mixN(was[q], to[q], k)])) as unknown as Weather; }
     this.lean = still ? this.leanTo : this.lean + (this.leanTo - this.lean) * ease(1.7); if (Math.abs(this.lean - this.leanTo) < 0.001) this.lean = this.leanTo; this.moveView();
     this.head.x += ((still ? 0 : this.headTo.x) - this.head.x) * ease(3); this.head.y += ((still ? 0 : this.headTo.y) - this.head.y) * ease(3);
     this.radioK += ((state.radio ? 1 : 0) - this.radioK) * ease(8);
@@ -224,7 +263,7 @@ export class SceneRenderer {
     this.lampK += ((state.lamp === 'on' ? 1 : 0) - this.lampK) * ease(9);
     if (!this.sashHeld) this.sash += (this.sashFor(state) - this.sash) * ease(5.5);
     // Breath mists a shut window slowly; opening it clears the glass fast.
-    const fog = state.window === 'closed' ? 0.8 : state.window === 'half' ? 0.5 : 0.2;
+    const fog = (state.window === 'closed' ? 0.8 : state.window === 'half' ? 0.5 : 0.2) * (1 - 0.8 * this.weather.clear * (1 - this.weather.lying)) * (1 - 0.8 * this.weather.dust);
     // Touching the pane mists it at once, so there is something to draw in.
     this.breath *= Math.exp(-dt * 0.05); if (this.breath > 0.5) this.fog += Math.max(0, 0.85 - this.fog) * ease(3.5);
     this.fog += (fog - this.fog) * ease(fog > this.fog ? 0.035 : 0.6);
@@ -238,7 +277,7 @@ export class SceneRenderer {
     this.flash *= Math.exp(-dt * 5); this.bolt *= Math.exp(-dt * (this.bolt > 0.6 ? 2 : 9)); this.nextStrike -= dt;
     if (this.nextStrike > 0) return;
     this.nextStrike = state.rain === 'downpour' ? 12 + Math.random() * 24 : 30 + Math.random() * 50;
-    if (state.rain === 'easing') return;
+    if (state.rain !== 'steady' && state.rain !== 'downpour') return;
     if (this.line.tunnelDepth() > 0) return;
     if (!state.reducedMotion) this.strike();
     this.onLightning(1.2 + Math.random() * 3.2);
@@ -247,10 +286,10 @@ export class SceneRenderer {
   strike() { this.flash = 0.45 + Math.random() * 0.35; this.bolt = Math.random() < 0.7 ? 1 : 0; this.boltAt = [(Math.random() - 0.4) * 1.1, Math.random() * 90]; }
 
   private common(p: Program, cam: number, eye: number, hor: number, p0: [number, number], ps: number) {
-    const m = this.mood, L = this.line, r = L.feature('river', cam - 460, cam + 460), t = L.feature('tunnel', cam - 100, cam + 100), road = L.road(cam), s = L.stations, a = s[0], b = s[1], k = this.weather[3];
-    p.set('uRes', this.wW, this.wH).set('uP0', ...p0).set('uPs', ps).set('uHills', L.leg.hills).set('uGrey', this.weather[1]).set('uBreak', this.weather[2])
+    const m = this.mood, L = this.line, r = L.feature('river', cam - 460, cam + 460), t = L.feature('tunnel', cam - 100, cam + 100), road = L.road(cam), s = L.stations, a = s[0], b = s[1], w = this.weather, k = w.light, land = L.leg.land;
+    p.set('uRes', this.wW, this.wH).set('uP0', ...p0).set('uPs', ps).set('uHills', L.leg.hills).set('uGrey', w.cloud).set('uBreak', w.brk).set('uAir', w.clear, w.veil, w.wet, w.lying).set('uLand', land === 'desert' ? 1 : 0, land === 'vale' ? 1 : 0)
       .set('uCam', cam).set('uT', this.t).set('uHor', hor).set('uF', FOCAL).set('uH', eye)
-      .set('uSkyTop', ...m.top).set('uSkyHor', m.hor[0] * k, m.hor[1] * k, m.hor[2] * k).set('uFog', m.fog[0] * k, m.fog[1] * k, m.fog[2] * k).set('uLight', m.light[0] * k, m.light[1] * k, m.light[2] * k).set('uNight', m.night).set('uFlash', this.flash).set('uFogD', m.density * (0.85 + this.weather[0] * 0.3))
+      .set('uSkyTop', ...m.top).set('uSkyHor', m.hor[0] * k, m.hor[1] * k, m.hor[2] * k).set('uFog', m.fog[0] * k, m.fog[1] * k, m.fog[2] * k).set('uLight', m.light[0] * k, m.light[1] * k, m.light[2] * k).set('uNight', m.night).set('uFlash', this.flash).set('uFogD', m.density * (0.85 + w.rain * 0.3))
       .set('uBio', L.leg.land === 'tea' ? 1 : 0, L.leg.land === 'coast' ? 1 : 0, L.leg.land === 'plain' || L.leg.land === 'coast' ? 1 : 0, hasWires(L.leg) && eye < 9 && !L.feature('river', cam - 30, cam + 30) ? 1 : 0).set('uRoad', road?.from ?? 0, road?.to ?? 0).set('uBolt', ...this.boltAt, this.bolt)
       .set('uRiver', r?.from ?? 0, r?.to ?? 0).set('uTunnel', t?.from ?? 0, t?.to ?? 0)
       .set('uPlat', a.x - PLATFORM_HALF, a.x + PLATFORM_HALF, b ? b.x - PLATFORM_HALF : 0, b ? b.x + PLATFORM_HALF : 0);
@@ -262,7 +301,7 @@ export class SceneRenderer {
     const cam = this.line.x + this.head.x * 0.55, eye = this.line.eye() - this.head.y * 0.22 + rock * (Math.sin(this.t * 5.3) + 0.6 * Math.sin(this.t * 8.9));
     const drop = Math.max(0, eye - 6) * 0.012, hor = 1 - (2 * (win.y + win.h * (0.46 - drop))) / h + this.head.y * 0.012;
     const ps = (2 / h) * ((win.h + PAD * 2) / this.wH), p0: [number, number] = [((win.x - PAD - w / 2) * 2) / h, 1 - (2 * (win.y + win.h + PAD)) / h], args = [cam, eye, hor, p0, ps] as const;
-    const mist = this.mood.mist * (0.7 + this.weather[2] * 0.35), air = { glow: this.mood.glow, night: this.mood.night, mist, t: this.t, calm: still, halt: this.halt, meet: this.meet };
+    const mist = this.mood.mist * (0.7 + this.weather.brk * 0.35), air = { snow: this.weather.lying > 0.5, sun: this.weather.clear, glow: this.mood.glow, night: this.mood.night, mist, t: this.t, calm: still, halt: this.halt, meet: this.meet };
     const n = collectScenery(this.data, this.line, cam, eye, (win.w + PAD * 2) / h / FOCAL, this.atlas.sprites, this.boards, air);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.data.subarray(0, n * 12));
     // First everything upside down, at half size: what the water will show.
@@ -280,24 +319,24 @@ export class SceneRenderer {
     gl.disable(gl.BLEND); gl.bindVertexArray(this.quad); this.world.use(); this.common(this.world, ...args); this.world.tex('uRefl', 0, this.reflTex).tex('uBack', 1, this.backTex).set('uB0', this.backAt[0], this.backAt[1]).set('uB1', this.backAt[2], this.backAt[3]).set('uBlur', v * 0.02); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.enable(gl.BLEND); gl.bindVertexArray(this.inst);
     this.sprite.use().tex('uAtlas', 0, this.atlasTex).set('uMirror', 0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
-    gl.bindVertexArray(this.quad); this.rain.use(); this.common(this.rain, ...args); this.rain.set('uRain', this.weather[0]).set('uSlant', 0.1 + v * 0.022).set('uBars', 1 - (win.y + win.h) / h, 1 - win.y / h, 4, 1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.bindVertexArray(this.quad); this.rain.use(); this.common(this.rain, ...args); this.rain.set('uRain', this.weather.rain).set('uFall', this.weather.snow, this.weather.dust).set('uSlant', 0.1 + v * 0.022).set('uBars', 1 - (win.y + win.h) / h, 1 - win.y / h, 4, 1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.worldTex); gl.generateMipmap(gl.TEXTURE_2D);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
   private drawRoom(state: CompartmentState) {
-    const gl = this.gl, L = this.layout, { win, h, w } = L, V = this.view, k = this.weather[3], m = { ...this.mood, light: this.mood.light.map((x) => x * k) as V3, hor: this.mood.hor.map((x) => x * k) as V3 }, dark = this.line.tunnelDepth();
+    const gl = this.gl, L = this.layout, { win, h, w } = L, V = this.view, k = this.weather.light, m = { ...this.mood, light: this.mood.light.map((x) => x * k) as V3, hor: this.mood.hor.map((x) => x * k) as V3 }, dark = this.line.tunnelDepth();
     if (this.fingerInk > 0 && (this.frames & 15) === 0) { // the glass mists over again
       this.fingerInk--; const c = this.finger.getContext('2d')!; c.save(); c.shadowBlur = 0; c.globalCompositeOperation = 'destination-out'; c.fillStyle = 'rgba(0,0,0,.022)'; c.fillRect(0, 0, 768, 512); c.restore(); if (this.fingerInk <= 0) c.clearRect(0, 0, 768, 512); this.fingerDirty = true;
     }
     if (this.fingerDirty) { this.upload(this.fingerTex, this.finger, false); this.fingerDirty = false; }
     gl.disable(gl.BLEND); gl.bindVertexArray(this.quad);
     const pane = Math.max(0, Math.floor(this.sash * 0.94 * this.dH) - 2); gl.bindFramebuffer(gl.FRAMEBUFFER, this.wetFbo); gl.viewport(0, 0, this.dW, this.dH); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, pane, this.dW, this.dH - pane);
-    this.wet.use().set('uSize', this.dW, this.dH).set('uWide', win.w / win.h).set('uSash', this.sash).set('uT', this.t).set('uRain', this.weather[0]).set('uV', state.reducedMotion ? 0 : Math.min(1, this.line.v / 25)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    this.wet.use().set('uSize', this.dW, this.dH).set('uWide', win.w / win.h).set('uSash', this.sash).set('uT', this.t).set('uRain', this.weather.rain).set('uDamp', this.weather.damp).set('uV', state.reducedMotion ? 0 : Math.min(1, this.line.v / 25)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     let street = 0; for (const s of this.line.stations) for (let k = -4; k <= 4; k++) { const d = (s.x + k * 15.5 + 7.6 - this.line.x) / 4; street += Math.exp(-d * d); }
     this.room.use().tex('uWorld', 0, this.worldTex).tex('uRoom', 1, this.roomTex).tex('uFinger', 2, this.fingerTex).tex('uWet', 3, this.wetTex)
-      .set('uView', V.x, h - V.y, V.z).set('uPad', PAD, PAD).set('uRain', this.weather[0]).set('uCss', w, h).set('uDpr', this.canvas.width / w).set('uT', this.t).set('uSash', this.sash).set('uFogAmt', this.fog).set('uLamp', this.lampK).set('uNight', m.night).set('uFlash', this.flash).set('uDark', dark)
+      .set('uView', V.x, h - V.y, V.z).set('uPad', PAD, PAD).set('uFrost', this.weather.lying * (0.55 + 0.45 * this.weather.snow)).set('uCss', w, h).set('uDpr', this.canvas.width / w).set('uT', this.t).set('uSash', this.sash).set('uFogAmt', this.fog).set('uLamp', this.lampK).set('uNight', m.night).set('uFlash', this.flash).set('uDark', dark)
       .set('uV', state.reducedMotion ? 0 : Math.min(1, this.line.v / 25)).set('uWin', win.x, h - win.y - win.h, win.x + win.w, h - win.y).set('uLight', ...m.light).set('uSkyHor', ...m.hor).set('uLampPos', L.bulb.x, h - L.bulb.y).set('uStreet', street * 0.05 * m.glow);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     const fill = Math.round(this.chaiFill * 100);

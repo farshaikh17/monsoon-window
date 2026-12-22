@@ -3,14 +3,15 @@ import '@fontsource/khand/latin-700.css';
 import '@fontsource/khand/devanagari-600.css';
 import '@fontsource/khand/devanagari-700.css';
 import '@fontsource/catamaran/tamil-700.css';
+import '@fontsource/noto-nastaliq-urdu/arabic-700.css';
 import '@fontsource/mukta/latin-400.css';
 import '@fontsource/mukta/latin-600.css';
 import './styles.css';
 import { AudioEngine } from './audio/engine';
 import { LEVELS, Pace } from './graphics/pace';
-import { SceneRenderer } from './graphics/renderer';
+import { SceneRenderer, boardFonts } from './graphics/renderer';
 import { Line, BRAKE } from './journey/world';
-import { STATIONS, nextStationIndex } from './journey/stations';
+import { STATIONS, nextStationIndex, routeOf, weatherAt } from './journey/stations';
 import { describeMinutes, loadRides, saveRides, tally, type Ride } from './journey/rides';
 import { RAGAS } from './audio/raga';
 import { createShareableUrl, deserializePreset, serializePreset } from './preset';
@@ -42,15 +43,17 @@ function savedTaste(): Partial<CompartmentState> {
 
 async function start() {
   const host = document.getElementById('app')!;
+  const preset = deserializePreset(location.hash), invite = readInvite(location.hash); if (preset.stationIndex !== undefined && preset.stationIndex >= STATIONS.length) delete preset.stationIndex;
+  const begin = invite?.station ?? preset.stationIndex ?? savedStation();
   // The signboards are painted with these, so they must arrive first.
-  await Promise.race([Promise.all([document.fonts.load('700 40px Khand', 'Roha'), document.fonts.load('700 40px Catamaran', 'உதகை'), document.fonts.load('700 40px Khand', 'रोहा'), document.fonts.load('600 20px Khand', 'खि')]), new Promise((r) => setTimeout(r, 3000))]);
+  await Promise.race([Promise.all([document.fonts.load('700 40px Khand', 'Roha'), document.fonts.load('700 40px Catamaran', 'உதகை'), document.fonts.load('700 40px Khand', 'रोहा'), document.fonts.load('600 20px Khand', 'खि'), boardFonts(begin)]), new Promise((r) => setTimeout(r, 3000))]);
 
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const preset = deserializePreset(location.hash), taste = savedTaste(); if (taste.speed === 'idle') delete taste.speed;
+  const taste = savedTaste(); if (taste.speed === 'idle') delete taste.speed;
   if (preset.speed === 'idle') preset.speed = 'cruising'; // nothing leaves the station halted
-  const store = createStore({ window: 'open', ...taste, ...preset, reducedMotion: preset.reducedMotion ?? calm, stationIndex: savedStation() });
+  const store = createStore({ window: 'open', ...taste, ...preset, reducedMotion: preset.reducedMotion ?? calm, stationIndex: begin });
+  if (preset.rain || taste.rain) store.setState({ rain: weatherAt(begin, store.getState().rain) }); else store.setState({ rain: routeOf(begin).sky[0] });
   if (preset.time) store.setState({ byClock: false }); else if (store.getState().byClock) store.setState({ time: lightAt(new Date()) });
-  const invite = readInvite(location.hash); if (invite) store.setState({ stationIndex: invite.station });
   const line = new Line(store.getState().stationIndex);
   // If the page went down while drawing last time, draw lightly from now on.
   const LIGHT = 'monsoon-window.light', DRAWING = 'monsoon-window.drawing', keep = (k: string, v: string) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* private window */ } }, kept = (k: string) => { try { return !!localStorage.getItem(k); } catch { return false; } };
@@ -67,7 +70,8 @@ async function start() {
   const departures = new Departures(() => store.getState().stationIndex, () => tally(rides, Date.now()).stamps, goTo), postcard = new Postcard();
   /** Walks over to another platform. */
   function goTo(i: number) {
-    if (store.getState().phase !== 'station') return; endHalt(); endWait(); line.moveTo(i); scene.setBoards(i); scene.halt = 0; saveStation(i); store.setState({ stationIndex: i, legs: 1 });
+    if (store.getState().phase !== 'station') return; endHalt(); endWait(); const rain = routeOf(i) === routeOf(store.getState().stationIndex) ? store.getState().rain : routeOf(i).sky[0];
+    line.moveTo(i); void scene.travel(i); scene.halt = 0; saveStation(i); store.setState({ stationIndex: i, legs: 1, rain });
   }
   /** A line on the desktop, when the passenger has asked for one and is looking elsewhere. */
   const tell = (title: string, body: string) => { try { if (tellMe && document.hidden) new Notification(title, { body, icon: './icon-192.png' }); } catch { /* not offered here */ } };
@@ -127,7 +131,7 @@ async function start() {
   function lean(on = scene.leanTo === 0) { scene.leanTo = on ? 1 : 0; controls.leaning(on); }
   function toggleRadio() { void sound().then(() => { const on = !store.getState().radio; audio.knob(); store.setState({ radio: on }); if (on) showToast(`On the radio: raga ${RAGAS[store.getState().time].name}`); }); }
   function takeSeat() {
-    void sound(); scene.leanTo = 0; controls.welcome('', false); if (!joining) return; const q = whereIs(joining, Date.now()); store.setTimerDuration(joining.minutes); store.setState({ openEnded: false, speed: 'cruising' });
+    void sound(); scene.leanTo = 0; controls.welcome('', false); if (!joining) { controls.welcomeAboard(); return; } const q = whereIs(joining, Date.now()); store.setTimerDuration(joining.minutes); store.setState({ openEnded: false, speed: 'cruising' });
     if (q.state === 'waiting') waitFor(joining.departs); else if (q.state === 'running') void board(q.seconds); else showToast('That train has come in. You can board the next one.', 5000); joining = null;
   }
   let joining = invite;
@@ -156,8 +160,9 @@ async function start() {
     cycleWindow: () => { void sound(); audio.sash(); store.cycleWindow(); },
     sip: () => { void sound(); if (scene.chaiFill <= 0.05) { if (store.getState().phase === 'station') { poured = false; scene.halt = Math.max(scene.halt, 13); } else showToast('The glass is empty. The chai seller is at the next station.'); return; } audio.sip(); scene.chaiFill = Math.max(0, scene.chaiFill - 0.2); },
     horn: () => { void sound().then(() => audio.horn()); },
+    goTo, clock: () => store.setState({ byClock: true, time: lightAt(new Date()) }),
     toggleRadio, openBook: () => book.show(), lean: () => lean(), takeSeat, notify: (on) => void notify(on), cycleTime, departures: () => departures.show(), invite: inviteFriend,
-    share: () => void copy(createShareableUrl({ ...store.getState(), byClock: false }), 'Link copied. It opens with your window, lamp, light and timer.'),
+    share: () => void copy(createShareableUrl({ ...store.getState(), byClock: false }), 'Link copied. It opens at this station, with your weather and timer.'),
     postcard: () => { const s = store.getState(), i = s.stationIndex; scene.render(0, s); audio.shutter(); postcard.show(scene.canvas, scene.windowOnCanvas(), i, s.phase === 'station' ? null : `${STATIONS[i].name} to ${STATIONS[nextIndex()].name}`, { dawn: 'dawn', day: 'afternoon', dusk: 'dusk', night: 'night' }[s.time]); },
   });
   const light = document.getElementById('light') as HTMLInputElement; light.checked = kept(LIGHT); light.addEventListener('change', () => { keep(LIGHT, light.checked ? '1' : ''); scene.setLight(light.checked); });
@@ -194,7 +199,8 @@ async function start() {
   window.addEventListener('hashchange', () => {
     const p = deserializePreset(location.hash); if (!Object.keys(p).length) return; if (p.byClock) p.time = lightAt(new Date()); else if (p.time) p.byClock = false;
     if (store.getState().phase !== 'station') { delete p.timerDurationMinutes; delete p.timerRemainingSeconds; delete p.speed; } else if (p.speed === 'idle') p.speed = 'cruising';
-    store.setState(p);
+    const to = p.stationIndex; delete p.stationIndex; if (to !== undefined && to < STATIONS.length && to !== store.getState().stationIndex) goTo(to);
+    if (p.rain) p.rain = weatherAt(store.getState().stationIndex, p.rain); store.setState(p);
   });
 
   let topUp = false; audio.meet = scene.meet;
@@ -222,7 +228,7 @@ async function start() {
   const t = tally(rides, Date.now()), here = STATIONS[store.getState().stationIndex], tour = new URLSearchParams(location.search).get('mode') === 'showcase';
   const q = joining && whereIs(joining, Date.now());
   if (joining && q && !tour) { scene.lean = scene.leanTo = 1; const to = STATIONS[nextIndex()].name, m = Math.round(q.seconds / 60); controls.welcome(q.state === 'gone' ? `The train you were invited on has come in at ${to}. Another is standing at ${here.name}.` : q.state === 'waiting' ? `Someone has kept you a seat on the ${joining.minutes} minute train from ${here.name} to ${to}. It leaves in ${m < 1 ? 'under a minute' : m === 1 ? 'a minute' : `${m} minutes`}.` : `Someone has kept you a seat on the train from ${here.name} to ${to}. It left ${m < 1 ? 'just now' : m === 1 ? 'a minute ago' : `${m} minutes ago`}, and you can still catch it.`, true, q.state === 'gone' ? 'Take your seat' : 'Join them'); }
-  else if (!tour) { scene.lean = scene.leanTo = 1; controls.welcome(t.rides ? `Welcome back. Your train is standing at ${here.name}${t.minutes ? `, ${describeMinutes(t.minutes)} into your journey` : ''}.` : 'A seat by the window, and an hour to yourself while the rain comes down.', true); }
+  else if (!tour) { scene.lean = scene.leanTo = 1; if (t.rides || preset.stationIndex !== undefined) controls.welcome(t.rides ? `Welcome back. Your train is standing at ${here.name}${t.minutes ? `, ${describeMinutes(t.minutes)} into your journey` : ''}.` : `A focus timer you ride. Your seat is at ${here.name}. Choose how long to work, and the train arrives when your time is up.`, true, `${t.rides ? 'Continue' : 'Start'} from ${here.name}`, 'Or go somewhere else'); else controls.welcome('A focus timer you ride. Take a window seat, choose how long to work, and the train arrives when your time is up.', true, '', 'Where would you like to go?'); }
   document.body.classList.add('ready');
   if (tour) showcase();
   /** Hands-free tour for demos: rides on its own until someone touches it. */

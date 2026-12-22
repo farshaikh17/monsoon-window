@@ -48,7 +48,7 @@ export const tree = (s: Shape): Painter => (c, w, h, r) => {
 };
 
 const mango: Leaf = { dark: [14, 30, 18], mid: [48, 84, 34], tip: [132, 156, 66], size: 0 };
-const L = (dark: RGB, mid: RGB, tip: RGB, size: number): Leaf => ({ dark, mid, tip, size });
+export const L = (dark: RGB, mid: RGB, tip: RGB, size: number): Leaf => ({ dark, mid, tip, size });
 /** Leaf sizes below are in pixels of the finished sheet, so foliage stays fine at any scale. */
 export function species(px: number): Record<string, Painter> {
   const z = 1.55 * px;

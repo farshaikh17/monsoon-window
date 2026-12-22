@@ -38,8 +38,8 @@ export function paintTicket(cv: HTMLCanvasElement, { ride, number, punched, stam
   c.fillStyle = RED; c.fillRect(0, 0, W, 104); c.fillRect(0, H - 22, W, 22);
   c.fillStyle = 'rgb(246,234,204)'; c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.font = '700 58px Khand'; c.fillText('Monsoon Window', 50, 72); c.textAlign = 'right'; c.font = '600 38px Khand'; c.fillText('Window seat 37', W - 50, 68);
   const y = 262, half = 440; c.fillStyle = INK;
-  c.textAlign = 'left'; fit(c, from.name, (p) => `700 ${p}px Khand`, 100, half); c.fillText(from.name, 50, y); c.font = '600 42px Khand, Catamaran'; c.fillStyle = 'rgba(38,30,26,.72)'; c.fillText(from.local, 52, y + 56);
-  c.fillStyle = INK; c.textAlign = 'right'; fit(c, to.name, (p) => `700 ${p}px Khand`, 100, half); c.fillText(to.name, W - 50, y); c.font = '600 42px Khand, Catamaran'; c.fillStyle = 'rgba(38,30,26,.72)'; c.fillText(to.local, W - 52, y + 56);
+  c.textAlign = 'left'; fit(c, from.name, (p) => `700 ${p}px Khand`, 100, half); c.fillText(from.name, 50, y); c.font = '600 42px Khand, Catamaran, "Noto Nastaliq Urdu"'; c.fillStyle = 'rgba(38,30,26,.72)'; c.fillText(from.local, 52, y + 56);
+  c.fillStyle = INK; c.textAlign = 'right'; fit(c, to.name, (p) => `700 ${p}px Khand`, 100, half); c.fillText(to.name, W - 50, y); c.font = '600 42px Khand, Catamaran, "Noto Nastaliq Urdu"'; c.fillStyle = 'rgba(38,30,26,.72)'; c.fillText(to.local, W - 52, y + 56);
   c.strokeStyle = RED; c.lineWidth = 7; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(W / 2 - 58, y - 28); c.lineTo(W / 2 + 54, y - 28); c.moveTo(W / 2 + 28, y - 54); c.lineTo(W / 2 + 56, y - 28); c.lineTo(W / 2 + 28, y - 2); c.stroke();
   c.textAlign = 'left'; c.fillStyle = INK; if (ride.task) { let t = ride.task; const px = fit(c, t, (p) => `600 ${p}px Mukta`, 50, 740); if (px <= 28) while (c.measureText(t + '…').width > 740 && t.length > 4) t = t.slice(0, -1); c.fillText(t === ride.task ? t : t + '…', 50, 420); }
   const when = new Date(ride.at); c.font = '700 66px Khand'; const time = ride.minutes ? describeMinutes(ride.minutes) : stamped ? 'A short hop' : 'Open ticket'; c.fillText(time, 50, 540);

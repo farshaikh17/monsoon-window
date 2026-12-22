@@ -2,7 +2,9 @@ export type WindowState = 'closed' | 'half' | 'open';
 export type LampState = 'off' | 'on';
 export type TrainSpeed = 'idle' | 'cruising' | 'express';
 export type TimeOfDay = 'dawn' | 'day' | 'dusk' | 'night';
-export type RainLevel = 'easing' | 'steady' | 'downpour';
+/** What the sky is doing. `bright` is sun on lying snow. Which of these a railway offers is in ROUTES. */
+export type RainLevel = 'easing' | 'steady' | 'downpour' | 'clear' | 'fog' | 'snow' | 'bright' | 'dust';
+export const WEATHERS: RainLevel[] = ['easing', 'steady', 'downpour', 'clear', 'fog', 'snow', 'bright', 'dust'];
 /** Balance between the parts of the sound, each 0 to 1. */
 export interface Mix { rain: number; train: number; music: number }
 /** station: standing at a platform. riding: under way. arriving: slowing into the next station. */

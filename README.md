@@ -1,12 +1,18 @@
 # Monsoon Window
 
-A focus timer you ride. You have the window seat in an old Indian sleeper coach, in the rain. Say what the ride is for, choose how long, and board; the train pulls into the next station when your time is up, your ticket is stamped, and there is time for a break on the platform.
+A focus timer you ride. You have the window seat in an old Indian sleeper coach. Pick a journey, say what the ride is for, choose how long, and board; the train pulls into the next station when your time is up, your ticket is stamped, and there is time for a break on the platform.
 
-Three railways are running, with 27 real stations between them:
+Five railways are running, with 45 real stations between them:
 
 - **Konkan Railway**, Roha to Madgaon: paddy, palms, red rock and tunnels
 - **Nilgiri Mountain Railway**, Mettupalayam to Udhagamandalam: jungle, then tea, then mist
 - **Pamban Line**, Manamadurai to Rameswaram: palmyra country, then the bridge over the sea
+- **Desert Line**, Jodhpur to Jaisalmer: dunes, camels and gold forts
+- **Kashmir Valley**, Banihal to Baramulla: snow peaks, chinars, and boats on the lake
+
+Each has its own weather: rain from light to a downpour, clear sky and fog; dust storms in the desert; snowfall, and sun on lying snow, in Kashmir. Clear sky there is summer.
+
+A first visit opens on the five journeys, then a four-step tour points at the real controls. *How it works* plays it again.
 
 ![The compartment at dusk](docs/preview.jpg)
 
@@ -23,16 +29,16 @@ Three railways are running, with 27 real stations between them:
 | Do this | What happens |
 |---|---|
 | Drag on the glass | It mists over and you draw in it with your finger |
-| Slide the window by its metal rail | The rain gets louder and clearer |
+| Slide the window by its metal rail | The weather gets louder and clearer |
 | Pull the red chain | The train stops and your timer pauses; pull again to go on |
 | Tap the lamp | Warm light, and its reflection in the pane after dark |
 | Tap the radio | Flute and santoor over a tanpura, improvised live; the raga follows the time of day |
 | Tap the chai | A sip; the chai seller comes to the window at each station and fills the glass |
 | Tap the blue book | Every ticket, the stamps collected so far, and time ridden |
 
-The light follows your own clock until you choose another. It goes from dawn to night, and the rain from easing off, which lets the sun and a rainbow through, to a downpour.
+The light follows your own clock until you choose another. It goes from dawn to night. Light rain lets the sun and a rainbow through. *Weather* on the bar changes both.
 
-Keys: `W` window, `L` lamp, `D` time of day, `P` rain, `S` speed, `T` radio, `V` lean in, `B` ticket book, `C` postcard, `G` change train, `Space` chain, `H` horn, `M` mute, `R` still view, `F` hide the controls, `?` help.
+Keys: `W` window, `L` lamp, `D` time of day, `P` weather, `S` speed, `T` radio, `V` full view, `B` ticket book, `C` postcard, `G` change journey, `Space` chain, `H` horn, `M` mute, `R` still view, `F` hide the controls, `?` help.
 
 **Still view** stops the moving scenery and the lightning. It switches on by itself if your system asks for reduced motion.
 
@@ -57,12 +63,13 @@ npm run deploy   # builds and deploys to Cloudflare Workers
 - `src/journey/` – the stations, the country between them, the rides taken, and the train's position and speed. Drawing and sound both follow this, so they stay in step.
 - `src/graphics/` – WebGL 2. The landscape is drawn first, then seen through the wet glass and the compartment. All artwork is painted in code at start-up.
 - `src/audio/` – all sound is synthesised with Web Audio. The radio composes as it plays. There are no recordings.
-- `src/ui/` – controls, timer, tickets, postcards, departures and the ticket book.
+- `src/ui/` – controls, timer, tickets, postcards, journeys, the tour and the ticket book.
+- `src/assets/` – the five journey pictures, taken from the app itself.
 - `public/` – icons, the app manifest, and `sw.js`, which makes it work offline.
 - `worker/`, `mcp/` – the hosted app and its MCP connector. See [mcp/README.md](mcp/README.md).
 
 ## Links
 
-The address bar always holds the current view, for example `#w=open&l=on&s=express&d=night&t=45`. `p` is the rain, `r` the radio, `d=now` follows the clock, and `j` is an invitation to a train. Older links without these still open. What you are working on is never put in a link. `?mode=showcase` starts a hands-free ride for demos.
+The address bar always holds the current view, for example `#w=open&l=on&s=express&d=night&t=45`. `p` is the weather, `r` the radio, `d=now` follows the clock, and `j` is an invitation to a train. A shared link also has `a`, the number of the station it opens at. Older links without these still open. What you are working on is never put in a link. `?mode=showcase` starts a hands-free ride for demos.
 
 Credits are in [CREDITS.md](CREDITS.md).

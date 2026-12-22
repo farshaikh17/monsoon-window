@@ -1,4 +1,4 @@
-import { CompartmentState, WindowState, LampState, TrainSpeed, TimeOfDay, RainLevel } from './types';
+import { CompartmentState, WindowState, LampState, TrainSpeed, TimeOfDay, RainLevel, WEATHERS } from './types';
 
 export function serializePreset(state: CompartmentState): string {
   const params = new URLSearchParams();
@@ -50,7 +50,7 @@ export function deserializePreset(hash: string): Partial<CompartmentState> {
   }
 
   const rainVal = params.get('p');
-  if (rainVal === 'easing' || rainVal === 'steady' || rainVal === 'downpour') {
+  if (WEATHERS.includes(rainVal as RainLevel)) {
     patch.rain = rainVal as RainLevel;
   }
 
@@ -86,11 +86,15 @@ export function deserializePreset(hash: string): Partial<CompartmentState> {
     }
   }
 
+  // Only links made to be shared say where the train is; the address bar does not, so a bookmark never moves you.
+  const place = params.get('a');
+  if (place && /^\d{1,2}$/.test(place)) patch.stationIndex = +place;
+
   return patch;
 }
 
 export function createShareableUrl(state: CompartmentState, baseUrl?: string): string {
-  const hash = serializePreset(state);
+  const hash = `${serializePreset(state)}&a=${state.stationIndex}`;
   const base = baseUrl || (typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : '');
   return `${base}${hash}`;
 }
