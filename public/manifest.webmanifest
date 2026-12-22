@@ -1,7 +1,7 @@
 {
   "name": "Monsoon Window",
   "short_name": "Monsoon",
-  "description": "A window seat on the Konkan line in the rain. Choose how long to focus; the train reaches the next station when your time is up.",
+  "description": "A window seat on an Indian train in the rain. Choose how long to focus; the train reaches the next station when your time is up.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

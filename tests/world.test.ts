@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { Line, approachVelocity, cruiseVelocity } from '../src/journey/world';
-import { STATIONS, nextStationIndex } from '../src/journey/stations';
+import { Line, Meet, approachVelocity, cruiseVelocity } from '../src/journey/world';
+import { ROUTES, STATIONS, nextStationIndex, routeOf } from '../src/journey/stations';
 
 const run = (l: Line, seconds: number, speed: 'idle' | 'cruising' | 'express') => {
   for (let i = 0; i < seconds * 60; i++) if (l.step(1 / 60, speed)) return i / 60;
@@ -42,5 +42,12 @@ describe('The line', () => {
   });
 
   it('brakes to nothing at zero distance', () => { expect(approachVelocity(0)).toBe(0); expect(approachVelocity(-5)).toBe(0); });
-  it('returns to the first station after the last', () => { expect(nextStationIndex(STATIONS.length - 1)).toBe(0); });
+  it('returns to the first station after the last', () => { for (const r of ROUTES) expect(nextStationIndex(r.end - 1)).toBe(r.first); expect(ROUTES[2].end).toBe(STATIONS.length); expect(routeOf(13).id).toBe('nilgiri'); });
+  it('puts crossings and roads only in open country', () => {
+    for (let i = 0; i < STATIONS.length; i++) { const l = new Line(i); l.depart(); for (const g of l.crossings(0, 9000)) { expect(l.feature('river', g - 60, g + 60)).toBeNull(); expect(l.feature('tunnel', g - 60, g + 60)).toBeNull(); } for (let x = 0; x < 6000; x += 90) { const r = l.road(x); if (r) expect(l.feature('river', r.from, r.to)).toBeNull(); } }
+  });
+  it('meets a train going the other way, clear of tunnels and stations', () => {
+    const l = new Line(0), m = new Meet(() => 0.5); l.depart(); let met = 0; for (let t = 0; t < 1500; t += 0.05) { l.step(0.05, 'cruising'); if (m.step(0.05, l)) { met++; expect(l.tunnelDepth()).toBe(0); } } expect(met).toBeGreaterThan(1);
+  });
+  it('climbs more slowly in the hills', () => { const l = new Line(15); l.depart(); run(l, 40, 'cruising'); expect(l.v).toBeCloseTo(14 * 0.6); });
 });

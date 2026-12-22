@@ -58,7 +58,7 @@ export function createStore(initialState: Partial<CompartmentState> = {}) {
 
     cycleTime() {
       const next: Record<TimeOfDay, TimeOfDay> = { dawn: 'day', day: 'dusk', dusk: 'night', night: 'dawn' };
-      this.setState({ time: next[state.time] });
+      this.setState({ time: next[state.time], byClock: false });
     },
 
     toggleMute() {

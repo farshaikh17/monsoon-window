@@ -1,9 +1,9 @@
 import type { CompartmentState, RainLevel, TimeOfDay } from '../types';
 import { STATIONS, nextStationIndex } from '../journey/stations';
-import { Line } from '../journey/world';
+import { Line, Meet } from '../journey/world';
 import { buildAtlas, paintBoard, Atlas } from './atlas';
 import { Layout, layoutRoom, paintChai, paintCurtain, paintProps, paintRoom, Rect } from './room';
-import { collectScenery, FOCAL, PLATFORM_HALF } from './scenery';
+import { collectScenery, FOCAL, hasWires, PLATFORM_HALF } from './scenery';
 import { FULL_VS, PROP_FS, PROP_VS, RAIN_FS, ROOM_FS, SPRITE_FS, SPRITE_VS, WORLD_FS } from './shaders';
 
 type V3 = [number, number, number];
@@ -12,7 +12,7 @@ const MOODS: Record<TimeOfDay, Mood> = {
   dawn: { top: [0.34, 0.42, 0.55], hor: [1.02, 0.80, 0.62], fog: [0.80, 0.74, 0.70], light: [0.90, 0.82, 0.78], night: 0.1, glow: 0.4, density: 0.0050, mist: 0.95 },
   day: { top: [0.32, 0.41, 0.46], hor: [0.86, 0.92, 0.88], fog: [0.68, 0.78, 0.75], light: [1.06, 1.08, 0.98], night: 0, glow: 0.1, density: 0.0034, mist: 0.5 },
   dusk: { top: [0.17, 0.19, 0.34], hor: [0.92, 0.56, 0.42], fog: [0.50, 0.39, 0.44], light: [0.60, 0.47, 0.50], night: 0.45, glow: 0.75, density: 0.0042, mist: 0.5 },
-  night: { top: [0.035, 0.055, 0.105], hor: [0.16, 0.235, 0.32], fog: [0.085, 0.135, 0.19], light: [0.22, 0.28, 0.40], night: 1, glow: 1, density: 0.0055, mist: 0.32 },
+  night: { top: [0.05, 0.075, 0.14], hor: [0.24, 0.33, 0.44], fog: [0.12, 0.18, 0.25], light: [0.33, 0.41, 0.56], night: 1, glow: 1, density: 0.0055, mist: 0.32 },
 };
 /** strength of the rain, weight of the cloud, how far the sky has broken, light let through */
 const RAIN: Record<RainLevel, [number, number, number, number]> = { easing: [0.28, 0.1, 1, 1.1], steady: [0.72, 0.5, 0, 1], downpour: [1.25, 1, 0, 0.84] };
@@ -54,13 +54,17 @@ export class SceneRenderer {
   sash = 0;
   sashHeld = false;
   chaiFill = 1;
+  /** A train going the other way. */
+  readonly meet = new Meet();
+  /** Seconds at rest beside a platform. */
+  halt = 60;
 
   private gl: WebGL2RenderingContext;
   private world!: Program; private sprite!: Program; private rain!: Program; private room!: Program; private prop!: Program;
   private quad!: WebGLVertexArrayObject; private inst!: WebGLVertexArrayObject; private instBuf!: WebGLBuffer;
-  private data = new Float32Array(12 * 1400);
+  private data = new Float32Array(12 * 2000);
   private atlas: Atlas; private boards: Record<number, string> = {}; private boardOrder = 0;
-  private atlasTex!: WebGLTexture; private worldTex!: WebGLTexture; private fbo!: WebGLFramebuffer; private roomTex!: WebGLTexture; private propTex!: WebGLTexture; private fingerTex!: WebGLTexture; private curtTex!: WebGLTexture;
+  private atlasTex!: WebGLTexture; private worldTex!: WebGLTexture; private fbo!: WebGLFramebuffer; private reflTex!: WebGLTexture; private reflFbo!: WebGLFramebuffer; private rW = 1; private rH = 1; private bolt = 0; private boltAt: [number, number] = [0.4, 1]; private roomTex!: WebGLTexture; private propTex!: WebGLTexture; private fingerTex!: WebGLTexture; private curtTex!: WebGLTexture;
   private props: HTMLCanvasElement; private curtain: HTMLCanvasElement; private weather: [number, number, number, number] = RAIN.steady;
   /** 0 seated, 1 leaning in until the window fills the screen. */
   lean = 0; leanTo = 0; private view = { x: 0, y: 0, z: 1 };
@@ -77,7 +81,7 @@ export class SceneRenderer {
     if (!gl) throw new Error('WebGL2 is not available');
     this.gl = gl;
     this.canvas.className = 'scene'; host.appendChild(this.canvas);
-    this.atlas = buildAtlas(); this.props = paintProps(); this.curtain = paintCurtain(); this.weather = RAIN[state.rain];
+    this.atlas = buildAtlas(Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE))); this.props = paintProps(); this.curtain = paintCurtain(); this.weather = RAIN[state.rain];
     this.finger.width = 768; this.finger.height = 512;
     this.sash = this.sashFor(state); this.mood = MOODS[state.time]; this.lampK = state.lamp === 'on' ? 1 : 0;
     this.setBoards(state.stationIndex);
@@ -100,7 +104,7 @@ export class SceneRenderer {
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     this.atlasTex = this.texture(true); this.upload(this.atlasTex, this.atlas.canvas, true);
     this.roomTex = this.texture(false); this.propTex = this.texture(true); this.fingerTex = this.texture(false); this.worldTex = this.texture(true); this.curtTex = this.texture(true); this.upload(this.curtTex, this.curtain, true);
-    this.fbo = gl.createFramebuffer()!; this.chaiPainted = -1; this.fingerDirty = true;
+    this.fbo = gl.createFramebuffer()!; this.reflFbo = gl.createFramebuffer()!; this.reflTex = this.texture(true); this.chaiPainted = -1; this.fingerDirty = true;
   }
   private texture(mips: boolean) {
     const gl = this.gl, t = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, t);
@@ -119,8 +123,8 @@ export class SceneRenderer {
       const slot = `board${this.boardOrder++ % 2}`;
       for (const k of Object.keys(this.boards)) if (this.boards[+k] === slot) delete this.boards[+k];
       this.boards[i] = slot;
-      const s = this.atlas.sprites[slot], S = this.atlas.canvas.width, c = this.atlas.canvas.getContext('2d')!;
-      c.save(); c.translate(s.uv[0] * S, s.uv[1] * S); paintBoard(c, s.uv[2] * S, s.uv[3] * S, STATIONS[i].devanagari, STATIONS[i].name); c.restore(); changed = true;
+      const s = this.atlas.sprites[slot], S = this.atlas.canvas.width, H = this.atlas.canvas.height, c = this.atlas.canvas.getContext('2d')!;
+      c.save(); c.translate(s.uv[0] * S, s.uv[1] * H); paintBoard(c, s.uv[2] * S, s.uv[3] * H, STATIONS[i].local, STATIONS[i].name); c.restore(); changed = true;
     }
     if (changed && this.atlasTex) this.upload(this.atlasTex, this.atlas.canvas, true);
   }
@@ -136,13 +140,19 @@ export class SceneRenderer {
     const { win } = this.layout, zoom = Math.min(1.35, this.leanScale()), ww = (win.w + PAD * 2) * this.dpr * zoom, wh = (win.h + PAD * 2) * this.dpr * zoom, k = Math.min(1, Math.sqrt((1.7e6 * this.quality) / (ww * wh)));
     this.wW = Math.max(2, Math.round(ww * k)); this.wH = Math.max(2, Math.round(wh * k));
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.worldTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, this.wW, this.wH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.worldTex, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.worldTex, 0); this.rW = Math.max(2, this.wW >> 1); this.rH = Math.max(2, this.wH >> 1); gl.bindTexture(gl.TEXTURE_2D, this.reflTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, this.rW, this.rH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.reflFbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.reflTex, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     this.onLayout(this.layout);
   }
 
   private leanScale() { const { w, h, win } = this.layout; return this.layout.portrait ? Math.min(2.4, h / (win.h + 40)) : Math.max(1, Math.min(w / (win.w + 12), h / (win.h + 34), 1.9)); }
   /** Turns a point on the screen into a point in the compartment. */
   toRoom(x: number, y: number) { const { w, h } = this.layout, v = this.view; return { x: (x - w / 2) / v.z + v.x, y: (y - h / 2) / v.z + v.y }; }
+  /** The visible part of the opening, in canvas pixels. */
+  windowOnCanvas() {
+    const { win, w, h } = this.layout, v = this.view, k = this.canvas.width / w, X = (x: number) => Math.max(0, Math.min(w, (x - v.x) * v.z + w / 2)) * k, Y = (y: number) => Math.max(0, Math.min(h, (y - v.y) * v.z + h / 2)) * k;
+    const x = X(win.x), y = Y(win.y); return { x, y, w: X(win.x + win.w) - x, h: Y(win.y + win.h) - y };
+  }
   private moveView() {
     const { w, h, win } = this.layout, e = this.lean * this.lean * (3 - 2 * this.lean), z = 1 + (this.leanScale() - 1) * e;
     const cx = w / 2 + (win.x + win.w / 2 - w / 2) * e, cy = h / 2 + (win.y + win.h / 2 + 6 - h / 2) * e, mx = w / 2 / z, my = h / 2 / z;
@@ -186,25 +196,29 @@ export class SceneRenderer {
     this.breath *= Math.exp(-dt * 0.05); if (this.breath > 0.5) this.fog += Math.max(0, 0.85 - this.fog) * ease(3.5);
     this.fog += (fog - this.fog) * ease(fog > this.fog ? 0.035 : 0.6);
     this.chainPull = Math.max(0, this.chainPull - dt * 2.4); this.lampPull = Math.max(0, this.lampPull - dt * 3.5);
+    if (this.line.v < 0.05) this.halt += dt; else if (!this.line.stations.some((q) => Math.abs(q.x - this.line.x) < 45)) this.halt = 0;
     this.strikes(dt, state);
     this.drawWorld(state); this.drawRoom(state);
   }
 
   private strikes(dt: number, state: CompartmentState) {
-    this.flash *= Math.exp(-dt * 5); this.nextStrike -= dt;
+    this.flash *= Math.exp(-dt * 5); this.bolt *= Math.exp(-dt * (this.bolt > 0.6 ? 2 : 9)); this.nextStrike -= dt;
     if (this.nextStrike > 0) return;
     this.nextStrike = state.rain === 'downpour' ? 12 + Math.random() * 24 : 30 + Math.random() * 50;
     if (state.rain === 'easing') return;
     if (this.line.tunnelDepth() > 0) return;
-    if (!state.reducedMotion) this.flash = 0.45 + Math.random() * 0.35;
+    if (!state.reducedMotion) this.strike();
     this.onLightning(1.2 + Math.random() * 3.2);
   }
 
+  strike() { this.flash = 0.45 + Math.random() * 0.35; this.bolt = Math.random() < 0.7 ? 1 : 0; this.boltAt = [(Math.random() - 0.4) * 1.1, Math.random() * 90]; }
+
   private common(p: Program, cam: number, eye: number, hor: number, p0: [number, number], ps: number) {
-    const m = this.mood, L = this.line, r = L.feature('river', cam - 460, cam + 460), t = L.feature('tunnel', cam - 100, cam + 100), s = L.stations, a = s[0], b = s[1], k = this.weather[3];
+    const m = this.mood, L = this.line, r = L.feature('river', cam - 460, cam + 460), t = L.feature('tunnel', cam - 100, cam + 100), road = L.road(cam), s = L.stations, a = s[0], b = s[1], k = this.weather[3];
     p.set('uRes', this.wW, this.wH).set('uP0', ...p0).set('uPs', ps).set('uHills', L.leg.hills).set('uGrey', this.weather[1]).set('uBreak', this.weather[2])
       .set('uCam', cam).set('uT', this.t).set('uHor', hor).set('uF', FOCAL).set('uH', eye)
       .set('uSkyTop', ...m.top).set('uSkyHor', m.hor[0] * k, m.hor[1] * k, m.hor[2] * k).set('uFog', m.fog[0] * k, m.fog[1] * k, m.fog[2] * k).set('uLight', m.light[0] * k, m.light[1] * k, m.light[2] * k).set('uNight', m.night).set('uFlash', this.flash).set('uFogD', m.density * (0.85 + this.weather[0] * 0.3))
+      .set('uBio', L.leg.land === 'tea' ? 1 : 0, L.leg.land === 'coast' ? 1 : 0, L.leg.land === 'plain' || L.leg.land === 'coast' ? 1 : 0, hasWires(L.leg) && eye < 9 && !L.feature('river', cam - 30, cam + 30) ? 1 : 0).set('uRoad', road?.from ?? 0, road?.to ?? 0).set('uBolt', ...this.boltAt, this.bolt)
       .set('uRiver', r?.from ?? 0, r?.to ?? 0).set('uTunnel', t?.from ?? 0, t?.to ?? 0)
       .set('uPlat', a.x - PLATFORM_HALF, a.x + PLATFORM_HALF, b ? b.x - PLATFORM_HALF : 0, b ? b.x + PLATFORM_HALF : 0);
   }
@@ -215,13 +229,18 @@ export class SceneRenderer {
     const cam = this.line.x + this.head.x * 0.55, eye = this.line.eye() - this.head.y * 0.22 + rock * (Math.sin(this.t * 5.3) + 0.6 * Math.sin(this.t * 8.9));
     const drop = Math.max(0, eye - 6) * 0.012, hor = 1 - (2 * (win.y + win.h * (0.46 - drop))) / h + this.head.y * 0.012;
     const ps = (2 / h) * ((win.h + PAD * 2) / this.wH), p0: [number, number] = [((win.x - PAD - w / 2) * 2) / h, 1 - (2 * (win.y + win.h + PAD)) / h], args = [cam, eye, hor, p0, ps] as const;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.viewport(0, 0, this.wW, this.wH);
-    gl.disable(gl.BLEND); gl.bindVertexArray(this.quad); this.world.use(); this.common(this.world, ...args); this.world.set('uBlur', v * 0.02); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const air = { glow: this.mood.glow, night: this.mood.night, mist: this.mood.mist * (0.7 + this.weather[2] * 0.35), t: this.t, calm: still };
+    const mist = this.mood.mist * (0.7 + this.weather[2] * 0.35), air = { glow: this.mood.glow, night: this.mood.night, mist, t: this.t, calm: still, halt: this.halt, meet: this.meet };
     const n = collectScenery(this.data, this.line, cam, eye, (win.w + PAD * 2) / h / FOCAL, this.atlas.sprites, this.boards, air);
-    gl.bindVertexArray(this.inst); gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.data.subarray(0, n * 12));
-    this.sprite.use(); this.common(this.sprite, ...args); this.sprite.tex('uAtlas', 0, this.atlasTex); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.data.subarray(0, n * 12));
+    // First everything upside down, at half size: what the water will show.
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.reflFbo); gl.viewport(0, 0, this.rW, this.rH); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(this.inst);
+    this.sprite.use(); this.common(this.sprite, ...args); this.sprite.tex('uAtlas', 0, this.atlasTex).set('uMirror', 1).set('uGlowK', this.mood.glow * 0.9); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.reflTex); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.viewport(0, 0, this.wW, this.wH);
+    gl.disable(gl.BLEND); gl.bindVertexArray(this.quad); this.world.use(); this.common(this.world, ...args); this.world.tex('uRefl', 0, this.reflTex).set('uBlur', v * 0.02); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.enable(gl.BLEND); gl.bindVertexArray(this.inst);
+    this.sprite.use().tex('uAtlas', 0, this.atlasTex).set('uMirror', 0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
     gl.bindVertexArray(this.quad); this.rain.use(); this.common(this.rain, ...args); this.rain.set('uRain', this.weather[0]).set('uSlant', 0.1 + v * 0.022).set('uBars', 1 - (win.y + win.h) / h, 1 - win.y / h, 4, 1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.worldTex); gl.generateMipmap(gl.TEXTURE_2D);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -253,10 +272,11 @@ export class SceneRenderer {
       const s = L.bag.w / 104, px = L.bag.x + 50 * s, py = L.bag.y + 12 * s;
       this.prop.set('uPiv', px, py).set('uRot', -this.bagSwing.a); draw(L.bag, { x: 620, y: 268, w: 104, h: 226 }, lit(L.bag, 0.62)); this.prop.set('uRot', 0).set('uPiv', 0, 0);
     }
-    draw(L.diary, { x: 330, y: 280, w: 164, h: 222 }, lit(L.diary, 0.8));
-    draw(L.radio, { x: 4, y: 270, w: 300, h: 238 }, lit(L.radio, 0.8), this.radioK * 0.5);
-    const tl = lit(L.chai, 0.85); draw(L.chai, { x: 700, y: 0, w: 180, h: 256 }, tl);
-    if (this.chaiFill > 0.05) { this.prop.set('uKind', 1).set('uGlow', Math.min(1, this.chaiFill * 1.6)).set('uL', tl[0] * 0.8, tl[1] * 0.8, tl[2] * 0.8).set('uRect', L.chai.x - L.chai.w * 0.4, L.chai.y - L.chai.h * 1.15, L.chai.w * 1.8, L.chai.h * 1.35); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    const sink = this.lean * this.lean * win.h * 0.5, low = (r: Rect): Rect => ({ ...r, y: r.y + sink }), chai = low(L.chai);
+    draw(low(L.diary), { x: 330, y: 280, w: 164, h: 222 }, lit(L.diary, 0.8));
+    draw(low(L.radio), { x: 4, y: 270, w: 300, h: 238 }, lit(L.radio, 0.8), this.radioK * 0.5);
+    const tl = lit(L.chai, 0.85); draw(chai, { x: 700, y: 0, w: 180, h: 256 }, tl);
+    if (this.chaiFill > 0.05) { this.prop.set('uKind', 1).set('uGlow', Math.min(1, this.chaiFill * 1.6)).set('uL', tl[0] * 0.8, tl[1] * 0.8, tl[2] * 0.8).set('uRect', chai.x - chai.w * 0.4, chai.y - chai.h * 1.15, L.chai.w * 1.8, L.chai.h * 1.35); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
     // Curtains hang in front of everything, daylight showing through them.
     const draught = state.reducedMotion ? 0 : (0.12 + this.sash * 0.5) * (0.3 + Math.min(1, this.line.v / 18)), C = L.curtain;
     this.prop.tex('uTex', 0, this.curtTex).set('uKind', 2).set('uGlow', draught);

@@ -1,5 +1,5 @@
 import type { TrainSpeed } from '../types';
-import { LEGS, Leg } from './stations';
+import { LEGS, Leg, routeOf } from './stations';
 
 /** Metres. The line runs along x; z is distance out from the window. */
 export interface Span {
@@ -34,6 +34,8 @@ export class Line {
   /** Where the last departure was from; features are laid out from here. */
   origin = 0;
   leg: Leg;
+  /** Hill trains are slower. */
+  pace = 1;
   stations: { x: number; index: number }[];
   private clearFrom = Infinity;
   private target: number | null = null;
@@ -41,11 +43,19 @@ export class Line {
   constructor(stationIndex: number) {
     this.stations = [{ x: 0, index: stationIndex }];
     this.leg = LEGS[stationIndex];
+    this.pace = routeOf(stationIndex).pace;
+  }
+
+  /** Stands the train at another station, perhaps on another railway. */
+  moveTo(index: number) {
+    this.x = 0; this.v = 0; this.origin = 0; this.target = null; this.clearFrom = Infinity;
+    this.stations = [{ x: 0, index }]; this.leg = LEGS[index]; this.pace = routeOf(index).pace;
   }
 
   depart() {
     this.origin = this.x;
     this.leg = LEGS[this.stations[this.stations.length - 1].index];
+    this.pace = routeOf(this.stations[this.stations.length - 1].index).pace;
     this.clearFrom = Infinity;
     this.target = null;
   }
@@ -95,9 +105,9 @@ export class Line {
 
   /** Advances the train. Returns true on the step it comes to rest at a platform. */
   step(dt: number, speed: TrainSpeed): boolean {
-    let want = cruiseVelocity(speed);
+    let want = cruiseVelocity(speed) * this.pace;
     if (this.target !== null) {
-      want = Math.min(cruiseVelocity(speed === 'idle' ? 'cruising' : speed), approachVelocity(this.target - this.x));
+      want = Math.min(cruiseVelocity(speed === 'idle' ? 'cruising' : speed) * this.pace, approachVelocity(this.target - this.x));
     }
     if (this.v < want) this.v = Math.min(want, this.v + ACCEL * dt);
     else this.v = Math.max(want, this.v - (this.target !== null ? 9 : 2.2) * dt);
@@ -145,8 +155,56 @@ export class Line {
     return 3.1 + rise;
   }
 
+  /** Level crossings with a gate, in open country only. */
+  crossings(from: number, to: number): number[] {
+    const out: number[] = [], GAP = 930;
+    for (let k = Math.floor((from - this.origin) / GAP); k <= Math.ceil((to - this.origin) / GAP); k++) {
+      const x = this.origin + k * GAP + 330;
+      if (k >= 0 && x >= from && x <= to && this.open(x, 70)) out.push(x);
+    }
+    return out;
+  }
+
+  /** The country road that runs beside the line now and then. */
+  road(x: number): Span | null {
+    if (this.leg.land === 'jungle') return null;
+    const GAP = 1400, k = Math.floor((x - this.origin) / GAP);
+    for (const i of [k, k - 1]) {
+      const s = { from: this.origin + i * GAP + 120, to: this.origin + i * GAP + 560 };
+      if (i >= 0 && x > s.from - 220 && x < s.to + 220 && !this.feature('river', s.from, s.to) && !this.feature('tunnel', s.from, s.to) && !this.stations.some((p) => p.x > s.from - 110 && p.x < s.to + 110)) return s;
+    }
+    return null;
+  }
+
+  /** No river, tunnel or platform within `room` metres. */
+  open(x: number, room: number): boolean {
+    return !this.feature('river', x - room, x + room) && !this.feature('tunnel', x - room, x + room) && !this.stations.some((s) => Math.abs(s.x - x) < 90 + room);
+  }
+
   onBridge(): boolean {
     const r = this.feature('river', this.x, this.x);
     return r !== null;
   }
+}
+
+/** A train going the other way. Its nose is at x and it runs towards smaller x. */
+export class Meet {
+  static readonly LENGTH = 16.4 + 9 * 21.7;
+  x: number | null = null;
+  private wait = 95;
+  constructor(private random: () => number = Math.random) {}
+  /** Returns true on the step its nose draws level with the window. */
+  step(dt: number, line: Line): boolean {
+    if (this.x === null) {
+      if (line.v > 7 && line.pace > 0.7) this.wait -= dt;
+      if (this.wait > 0 || line.stopping || !line.open(line.x + 170, 330)) return false;
+      this.wait = 150 + this.random() * 200; this.x = line.x + 260;
+      return false;
+    }
+    const was = this.x; this.x -= 21 * dt;
+    if (this.x + Meet.LENGTH < line.x - 80) this.x = null;
+    return this.x !== null && was > line.x && this.x <= line.x;
+  }
+  /** How loud it is beside us, 0 to 1. */
+  near(line: Line): number { return this.x === null ? 0 : Math.max(0, Math.min(1, 1 + Math.min(line.x - this.x, this.x + Meet.LENGTH - line.x) / 28)); }
 }

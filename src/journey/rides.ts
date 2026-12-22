@@ -43,3 +43,7 @@ export function describeMinutes(m: number): string {
   const h = Math.floor(m / 60), r = m % 60;
   return h === 0 ? `${r} min` : r === 0 ? `${h} hr` : `${h} hr ${r} min`;
 }
+/** Minutes ridden on each of the last seven days, today last. */
+export function week(rides: Ride[], now: number): { day: number; minutes: number }[] {
+  return Array.from({ length: 7 }, (_, i) => { const d = new Date(now); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - 6 + i); const k = dayKey(d.getTime()); return { day: d.getTime(), minutes: rides.filter((r) => dayKey(r.at) === k).reduce((a, r) => a + r.minutes, 0) }; });
+}

@@ -1,3 +1,7 @@
+import { species } from './flora';
+import { FOLK, volume } from './folk';
+import { gopuram, pole, span, vallam, villa, washing } from './built';
+
 /** Everything that stands in the landscape, painted once at start-up. */
 export interface Sprite {
   uv: [number, number, number, number];
@@ -6,7 +10,7 @@ export interface Sprite {
   h: number;
 }
 type Ctx = CanvasRenderingContext2D;
-type Painter = (c: Ctx, w: number, h: number, r: () => number) => void;
+export type Painter = (c: Ctx, w: number, h: number, r: () => number) => void;
 
 function rng(seed: number) {
   let s = seed >>> 0;
@@ -69,31 +73,6 @@ const palm = (lean: number): Painter => (c, w, h, r) => {
 };
 
 /** Foliage built from thousands of small dabs, lit from above. */
-function crown(c: Ctx, cx: number, cy: number, rx: number, ry: number, r: () => number, col: [number, number, number], dabs: number, size: number) {
-  const lobes = Array.from({ length: 13 }, () => {
-    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 0.72;
-    return { x: cx + Math.cos(a) * rx * d, y: cy + Math.sin(a) * ry * d * 0.9, r: 0.26 + r() * 0.24 };
-  }).sort((a, b) => b.y - a.y);
-  for (const l of lobes) {
-    for (let i = 0; i < dabs / 13; i++) {
-      const a = r() * Math.PI * 2, d = Math.pow(r(), 0.55);
-      const x = l.x + Math.cos(a) * rx * l.r * d, y = l.y + Math.sin(a) * ry * l.r * 1.15 * d;
-      const up = -Math.sin(a) * d, gy = (cy - y) / ry;
-      const k = 0.55 + up * 0.42 + gy * 0.28 + (r() - 0.5) * 0.24 + (up > 0.55 ? 0.22 : 0);
-      c.fillStyle = shade(col[0], col[1], col[2], Math.max(0.22, k));
-      c.beginPath(); c.ellipse(x, y, size * (0.6 + r() * 0.8), size * (0.35 + r() * 0.4), r() * 3, 0, 7); c.fill();
-    }
-  }
-}
-const broad = (col: [number, number, number], flat: number): Painter => (c, w, h, r) => {
-  c.strokeStyle = 'rgb(52,42,32)'; c.lineCap = 'round';
-  for (let i = 0; i < 8; i++) {
-    const s = (i / 7 - 0.5);
-    c.lineWidth = w * (0.05 - Math.abs(s) * 0.045);
-    c.beginPath(); c.moveTo(w * (0.5 + s * 0.09), h); c.quadraticCurveTo(w * (0.5 + s * 0.12), h * 0.72, w * (0.5 + s * 0.8), h * 0.5); c.stroke();
-  }
-  crown(c, w * 0.5, h * 0.42, w * 0.46, h * flat, r, col, 3800, w * 0.014);
-};
 const banana: Painter = (c, w, h, r) => {
   for (let s = 0; s < 4; s++) {
     const x = w * (0.26 + s * 0.16), top = h * (0.42 + r() * 0.16);
@@ -108,7 +87,6 @@ const banana: Painter = (c, w, h, r) => {
     }
   }
 };
-const bush: Painter = (c, w, h, r) => crown(c, w / 2, h * 0.62, w * 0.46, h * 0.42, r, [92, 128, 44], 1300, w * 0.022);
 const grass: Painter = (c, w, h, r) => {
   c.lineCap = 'round';
   for (let i = 0; i < 240; i++) {
@@ -120,30 +98,6 @@ const grass: Painter = (c, w, h, r) => {
   c.globalCompositeOperation = 'destination-out'; const g = c.createLinearGradient(0, h * 0.72, 0, h); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000'); c.fillStyle = g; c.fillRect(0, h * 0.72, w, h * 0.28);
 };
 /** A Konkan house: laterite plinth, limewash, Mangalore-tile roof with deep eaves. */
-const house = (wall: string, door: string): Painter => (c, w, h, r) => {
-  const eave = h * 0.52, x0 = w * 0.12, x1 = w * 0.88;
-  c.fillStyle = 'rgb(112,58,40)'; c.fillRect(x0 - w * 0.03, h * 0.9, x1 - x0 + w * 0.06, h * 0.1);
-  c.fillStyle = wall; c.fillRect(x0, eave, x1 - x0, h * 0.4);
-  for (let i = 0; i < 60; i++) { c.fillStyle = `rgba(60,66,46,${r() * 0.1})`; c.fillRect(x0 + r() * (x1 - x0), eave + r() * h * 0.12, w * 0.006, h * (0.08 + r() * 0.24)); }
-  c.fillStyle = 'rgba(0,0,0,.42)'; c.fillRect(x0, eave, x1 - x0, h * 0.08);
-  c.fillStyle = door; c.fillRect(w * 0.45, h * 0.63, w * 0.1, h * 0.27);
-  for (const x of [0.23, 0.68]) {
-    c.fillStyle = door; c.fillRect(w * x, h * 0.64, w * 0.11, h * 0.14);
-    c.fillStyle = 'rgb(255,190,92)'; c.fillRect(w * (x + 0.012), h * 0.655, w * 0.086, h * 0.11);
-    c.fillStyle = 'rgba(40,20,10,.8)'; for (let i = 1; i < 4; i++) c.fillRect(w * (x + 0.012 + i * 0.0215), h * 0.655, w * 0.004, h * 0.11);
-  }
-  for (const x of [0.17, 0.38, 0.62, 0.83]) { c.fillStyle = 'rgb(92,66,46)'; c.fillRect(w * (x - 0.007), eave, w * 0.014, h * 0.4); }
-  const ridge = h * 0.12, rows = 15;
-  for (let j = 0; j < rows; j++) {
-    const t = j / rows, y = ridge + (eave + h * 0.06 - ridge) * t, half = w * (0.26 + 0.23 * t), n = 44;
-    for (let i = 0; i < n; i++) {
-      const x = w / 2 - half + (i / n) * half * 2, moss = r() < 0.1;
-      c.fillStyle = moss ? shade(94, 92, 48, 0.6 + r() * 0.5) : shade(172, 78, 46, (0.5 + r() * 0.36) * (0.75 + t * 0.4));
-      c.beginPath(); c.ellipse(x + half / n, y, half / n + 0.5, h * 0.034, 0, 0, Math.PI); c.fill(); c.fillRect(x, y - 1, (half * 2) / n + 0.5, h * 0.018);
-    }
-  }
-  c.fillStyle = 'rgb(112,46,28)'; c.fillRect(w * 0.235, ridge - h * 0.02, w * 0.53, h * 0.028);
-};
 /** Whitewashed village church of Goa. */
 const church: Painter = (c, w, h, r) => {
   const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgb(248,246,236)'); g.addColorStop(1, 'rgb(186,190,186)');
@@ -177,22 +131,6 @@ const mast: Painter = (c, w, h) => {
   for (let i = 0; i < 34; i++) { c.beginPath(); c.moveTo(w * (i % 2 ? 0.47 : 0.535), (i / 34) * h); c.lineTo(w * (i % 2 ? 0.535 : 0.47), ((i + 1) / 34) * h); c.stroke(); }
   c.lineWidth = w * 0.016; c.beginPath(); c.moveTo(w * 0.5, h * 0.05); c.lineTo(w * 0.98, h * 0.12); c.moveTo(w * 0.5, h * 0.2); c.lineTo(w * 0.98, h * 0.12); c.stroke();
   c.fillStyle = 'rgb(110,54,34)'; for (let i = 0; i < 5; i++) c.fillRect(w * (0.57 + i * 0.02), h * 0.055, w * 0.01, h * 0.022);
-};
-const umbrella = (c: Ctx, x: number, y: number, r: number, col: string) => {
-  c.fillStyle = col; c.beginPath(); c.moveTo(x - r, y); c.quadraticCurveTo(x - r * 0.8, y - r * 0.95, x, y - r); c.quadraticCurveTo(x + r * 0.8, y - r * 0.95, x + r, y);
-  for (let i = 3; i >= 0; i--) c.quadraticCurveTo(x - r + (i + 0.5) * r * 0.5, y - r * 0.16, x - r + i * r * 0.5, y); c.fill();
-  c.strokeStyle = 'rgba(0,0,0,.28)'; c.lineWidth = r * 0.03; for (const k of [-0.5, 0, 0.5]) { c.beginPath(); c.moveTo(x, y - r); c.quadraticCurveTo(x + k * r * 0.9, y - r * 0.7, x + k * r, y); c.stroke(); }
-};
-const person = (saree: string, blouse: string, umb: string): Painter => (c, w, h) => {
-  c.fillStyle = saree; c.beginPath(); c.moveTo(w * 0.4, h * 0.42); c.quadraticCurveTo(w * 0.3, h * 0.75, w * 0.32, h * 0.97); c.lineTo(w * 0.66, h * 0.97); c.quadraticCurveTo(w * 0.66, h * 0.7, w * 0.6, h * 0.42); c.fill();
-  c.strokeStyle = 'rgba(0,0,0,.2)'; c.lineWidth = w * 0.012; for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(w * (0.46 + i * 0.02), h * 0.55); c.lineTo(w * (0.38 + i * 0.06), h * 0.96); c.stroke(); }
-  c.fillStyle = blouse; c.fillRect(w * 0.39, h * 0.35, w * 0.22, h * 0.13);
-  c.fillStyle = saree; c.beginPath(); c.moveTo(w * 0.39, h * 0.35); c.lineTo(w * 0.5, h * 0.35); c.lineTo(w * 0.62, h * 0.52); c.lineTo(w * 0.5, h * 0.55); c.fill();
-  c.fillStyle = 'rgb(108,70,48)'; c.beginPath(); c.ellipse(w * 0.5, h * 0.285, w * 0.07, h * 0.052, 0, 0, 7); c.fill();
-  c.fillStyle = 'rgb(24,18,16)'; c.beginPath(); c.ellipse(w * 0.49, h * 0.262, w * 0.076, h * 0.042, 0, 0, 7); c.fill();
-  c.strokeStyle = 'rgb(108,70,48)'; c.lineWidth = w * 0.045; c.beginPath(); c.moveTo(w * 0.6, h * 0.38); c.lineTo(w * 0.68, h * 0.46); c.lineTo(w * 0.62, h * 0.36); c.stroke();
-  c.strokeStyle = 'rgb(40,40,40)'; c.lineWidth = w * 0.014; c.beginPath(); c.moveTo(w * 0.62, h * 0.4); c.lineTo(w * 0.56, h * 0.1); c.stroke();
-  umbrella(c, w * 0.54, h * 0.2, w * 0.42, umb);
 };
 const egret: Painter = (c, w, h) => {
   c.strokeStyle = 'rgb(40,40,36)'; c.lineWidth = w * 0.03; for (const x of [0.46, 0.54]) { c.beginPath(); c.moveTo(w * x, h * 0.6); c.lineTo(w * x, h); c.stroke(); }
@@ -231,11 +169,11 @@ const stall: Painter = (c, w, h) => {
   c.fillStyle = 'rgb(76,48,36)'; c.beginPath(); c.ellipse(w * 0.56, h * 0.48, w * 0.05, h * 0.032, 0, 0, 7); c.fill(); c.fillStyle = 'rgb(240,238,226)'; c.fillRect(w * 0.49, h * 0.51, w * 0.14, h * 0.11);
   c.fillStyle = 'rgb(176,182,178)'; c.beginPath(); c.ellipse(w * 0.32, h * 0.57, w * 0.07, h * 0.045, 0, 0, 7); c.fill(); c.fillRect(w * 0.25, h * 0.565, w * 0.14, h * 0.055);
   c.fillStyle = 'rgb(214,218,206)'; c.fillRect(w * 0.05, h * 0.62, w * 0.9, h * 0.035);
-  c.fillStyle = 'rgb(236,188,40)'; c.fillRect(w * 0.13, h * 0.71, w * 0.74, h * 0.18); c.fillStyle = 'rgb(28,24,20)'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${h * 0.15}px Khand`; c.fillText('चहा · CHAI', w / 2, h * 0.808);
+  c.fillStyle = 'rgb(236,188,40)'; c.fillRect(w * 0.13, h * 0.71, w * 0.74, h * 0.18); c.fillStyle = 'rgb(28,24,20)'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${h * 0.15}px Khand`; c.fillText('CHAI', w / 2, h * 0.808);
   c.fillStyle = 'rgb(152,60,42)'; c.beginPath(); c.moveTo(0, h * 0.22); c.lineTo(w * 0.06, h * 0.08); c.lineTo(w * 0.94, h * 0.08); c.lineTo(w, h * 0.22); c.fill(); c.fillStyle = 'rgba(255,240,220,.75)'; for (let i = 0; i < 9; i += 2) { c.beginPath(); c.moveTo(w * (i / 9), h * 0.22); c.lineTo(w * (0.06 + (i / 9) * 0.88), h * 0.08); c.lineTo(w * (0.06 + ((i + 1) / 9) * 0.88), h * 0.08); c.lineTo(w * ((i + 1) / 9), h * 0.22); c.fill(); }
 };
 
-export function paintBoard(c: Ctx, w: number, h: number, devanagari: string, name: string) {
+export function paintBoard(c: Ctx, w: number, h: number, local: string, name: string) {
   c.clearRect(0, 0, w, h);
   c.fillStyle = 'rgb(120,124,118)'; c.fillRect(w * 0.1, h * 0.5, w * 0.035, h * 0.5); c.fillRect(w * 0.865, h * 0.5, w * 0.035, h * 0.5);
   const bh = h * 0.66;
@@ -243,45 +181,55 @@ export function paintBoard(c: Ctx, w: number, h: number, devanagari: string, nam
   const g = c.createLinearGradient(0, 0, w * 0.4, bh); g.addColorStop(0, 'rgb(255,206,28)'); g.addColorStop(1, 'rgb(238,176,16)');
   c.fillStyle = g; c.fillRect(w * 0.012, h * 0.02, w * 0.976, bh - h * 0.04);
   c.fillStyle = 'rgb(22,18,14)'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  const fit = (t: string, size: number, y: number) => { c.font = `700 ${size}px Khand`; const m = c.measureText(t).width; if (m > w * 0.88) c.font = `700 ${(size * w * 0.88) / m}px Khand`; c.fillText(t, w / 2, y); };
-  fit(devanagari, h * 0.35, h * 0.225);
+  const fit = (t: string, size: number, y: number) => { c.font = `700 ${size}px Khand, Catamaran`; const m = c.measureText(t).width; if (m > w * 0.88) c.font = `700 ${(size * w * 0.88) / m}px Khand, Catamaran`; c.fillText(t, w / 2, y); };
+  fit(local, h * 0.35, h * 0.225);
   fit(name.toUpperCase(), h * 0.27, h * 0.505);
   for (let i = 0; i < 26; i++) { const x = ((i * 73) % 97) / 97; c.fillStyle = `rgba(96,50,20,${0.05 + ((i * 31) % 10) / 90})`; c.fillRect(x * w, h * 0.02, 2, bh * (0.1 + ((i * 17) % 13) / 18)); }
 }
 
-const DEFS: [string, number, number, number, Painter][] = [
-  // name, texture px wide, metres wide, metres tall, painter
-  ['palm0', 400, 9, 13, palm(0.7)], ['palm1', 400, 9, 14.5, palm(-0.9)], ['palm2', 360, 8, 11, palm(0.15)],
-  ['tree0', 460, 15, 12, broad([72, 104, 40], 0.36)], ['tree1', 460, 13, 11.5, broad([58, 92, 44], 0.4)], ['tree2', 400, 9, 9, broad([96, 122, 44], 0.4)],
-  ['banana', 260, 4.6, 4.6, banana], ['bush', 220, 3.4, 2.2, bush], ['grass', 200, 1.5, 1.05, grass],
-  ['house0', 460, 11, 6.6, house('rgb(224,222,204)', 'rgb(40,92,104)')], ['house1', 460, 9.5, 6.2, house('rgb(124,172,170)', 'rgb(96,48,32)')],
-  ['house2', 460, 11.5, 6.4, house('rgb(226,178,82)', 'rgb(44,84,60)')], ['house3', 460, 10.5, 6.2, house('rgb(172,82,66)', 'rgb(236,232,216)')], ['church', 330, 9, 10.5, church],
-  ['bird0', 80, 1.5, 1.5, flier(1)], ['bird1', 80, 1.5, 1.5, flier(0.25)], ['bird2', 80, 1.5, 1.5, flier(-0.6)],
-  ['temple', 230, 5, 9, temple], ['mast', 210, 3, 8.6, mast],
-  ['walker0', 150, 1.5, 2.05, person('rgb(178,40,58)', 'rgb(224,172,60)', 'rgb(26,28,32)')], ['walker1', 150, 1.5, 2.05, person('rgb(38,106,116)', 'rgb(214,92,48)', 'rgb(196,58,42)')],
-  ['egret', 70, 0.7, 0.95, egret], ['buffalo', 200, 2.9, 1.7, buffalo], ['boat', 260, 7, 2.6, boat],
-  ['lamp', 130, 1.5, 4.4, platformLamp], ['bench', 200, 2, 0.85, bench], ['stall', 460, 3.4, 2.9, stall],
-];
+const soft = (p: Painter): Painter => (c, w, h, r) => { p(c, w, h, r); volume(c, w, h, 0.7); };
+const ROOF: number[] = [186, 84, 50], SLATE: number[] = [150, 62, 46];
+/** The sheet, for foliage drawn at `px` sheet pixels to the design pixel. */
+function sheet(px: number): [string, number, number, number, Painter][] {
+  const t = species(px), f = FOLK;
+  return [
+    // name, texture px wide, metres wide, metres tall, painter
+    ['palm0', 460, 9, 13, palm(0.7)], ['palm1', 460, 9, 14.5, palm(-0.9)], ['palm2', 420, 8, 11, palm(0.15)],
+    ['mango', 860, 14, 12, t.mango], ['rain', 960, 19, 13, t.rain], ['young', 560, 8, 8, t.young], ['neem', 720, 12, 12, t.neem], ['gulmohar', 780, 13, 9.5, t.gulmohar],
+    ['oak', 430, 7, 12, t.oak], ['euca', 260, 6, 19, t.euca], ['casuarina', 260, 5, 12, t.casuarina], ['bamboo', 460, 8, 9, t.bamboo], ['palmyra', 300, 6, 13, t.palmyra], ['areca', 340, 6, 11, t.areca], ['heliconia', 260, 2.4, 2.1, t.heliconia],
+    ['banana', 300, 4.6, 4.6, banana], ['bush', 420, 3.6, 2.6, t.bush], ['grass', 220, 1.5, 1.05, grass],
+    ['house0', 760, 11.5, 7, villa([226, 222, 202], [34, 92, 108], ROOF)], ['house1', 760, 11, 6.9, villa([104, 168, 172], [104, 52, 34], SLATE)],
+    ['house2', 760, 12, 7.2, villa([232, 182, 84], [40, 88, 66], ROOF)], ['house3', 760, 11.5, 7, villa([206, 112, 96], [240, 234, 214], SLATE)], ['church', 360, 9, 10.5, church], ['temple', 280, 5, 9, temple], ['gopuram', 460, 11, 20, gopuram],
+    ['span', 560, 25, 6.4, span], ['washing', 300, 4.4, 2.1, washing], ['pole', 60, 1.3, 8, pole], ['mast', 210, 3, 8.6, mast],
+    ['bird0', 80, 1.5, 1.5, flier(1)], ['bird1', 80, 1.5, 1.5, flier(0.25)], ['bird2', 80, 1.5, 1.5, flier(-0.6)],
+    ['lady0', 250, 1.25, 2.0, f.lady0], ['lady1', 250, 1.25, 2.0, f.lady1], ['lady2', 250, 1.25, 2.0, f.lady2], ['gent0', 250, 1.25, 2.05, f.gent0], ['gent1', 220, 1.1, 1.95, f.gent1],
+    ['seller', 300, 1.25, 1.85, f.seller], ['porter', 260, 1.15, 2.2, f.porter], ['child0', 110, 0.8, 1.2, f.child0], ['child1', 110, 0.9, 1.25, f.child1], ['planters', 360, 4.6, 1.15, f.planters],
+    ['scooter', 220, 1.9, 1.75, f.scooter], ['rickshaw', 280, 2.8, 1.85, f.rickshaw], ['bus', 640, 10.5, 3.3, f.bus], ['coach', 1240, 21.5, 3.5, f.coach], ['loco', 860, 16, 3.7, f.loco], ['gate', 300, 5.4, 1.5, f.gate], ['dog', 120, 0.95, 0.55, f.dog], ['cow', 260, 2.4, 1.65, f.cow],
+    ['egret', 80, 0.7, 0.95, egret], ['buffalo', 260, 2.9, 1.7, soft(buffalo)], ['boat', 300, 7, 2.6, soft(boat)], ['vallam', 420, 9, 4.6, vallam],
+    ['lamp', 130, 1.5, 4.4, platformLamp], ['bench', 220, 2, 0.85, soft(bench)], ['stall', 620, 3.4, 2.9, stall],
+    // Two station boards are repainted as the journey moves on.
+    ['board0', 620, 4.6, 2.75, () => {}], ['board1', 620, 4.6, 2.75, () => {}],
+  ];
+}
 
 export interface Atlas { canvas: HTMLCanvasElement; sprites: Record<string, Sprite>; }
 
-export function buildAtlas(): Atlas {
-  const S = 2048, canvas = document.createElement('canvas'); canvas.width = canvas.height = S;
+export function buildAtlas(size = 4096): Atlas {
+  const S = size, canvas = document.createElement('canvas'); canvas.width = canvas.height = S;
   const c = canvas.getContext('2d')!;
-  const sprites: Record<string, Sprite> = {};
-  // Two station boards are repainted as the journey moves on.
-  const defs: typeof DEFS = [...DEFS, ['board0', 620, 4.6, 2.75, () => {}], ['board1', 620, 4.6, 2.75, () => {}]];
+  const sprites: Record<string, Sprite> = {}, plan = sheet(1);
   // Shelves, tallest first, at the largest scale that fits the sheet.
   const pack = (k: number) => {
     let x = 4, y = 4, row = 0;
-    const items = defs.map((d, i) => { const w = Math.round(d[1] * k); return { d, i, w, h: Math.round((w * d[3]) / d[2]), x: 0, y: 0 }; }).sort((a, b) => b.h - a.h);
+    const items = plan.map((d, i) => { const w = Math.round(d[1] * k); return { i, w, h: Math.round((w * d[3]) / d[2]), x: 0, y: 0 }; }).sort((a, b) => b.h - a.h);
     for (const it of items) { if (x + it.w + 8 > S) { x = 4; y += row + 10; row = 0; } it.x = x; it.y = y; x += it.w + 10; row = Math.max(row, it.h); }
     return y + row <= S ? items : null;
   };
   let k = 1, items = pack(k); while (!items) items = pack((k -= 0.02));
-  for (const { d, i, w, h, x, y } of items) {
-    c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, w, h); c.clip(); d[4](c, w, h, rng(i * 977 + 5)); c.restore();
-    sprites[d[0]] = { uv: [x / S, y / S, w / S, h / S], w: d[2], h: d[3] };
+  const defs = sheet(k), H = Math.ceil((Math.max(...items.map((i) => i.y + i.h)) + 4) / 64) * 64; canvas.height = H;
+  for (const { i, w, h, x, y } of items) {
+    const d = defs[i], own = document.createElement('canvas'); own.width = w; own.height = h; d[4](own.getContext('2d')!, w, h, rng(i * 977 + 5)); c.drawImage(own, x, y);
+    sprites[d[0]] = { uv: [x / S, y / H, w / S, h / H], w: d[2], h: d[3] };
   }
   return { canvas, sprites };
 }

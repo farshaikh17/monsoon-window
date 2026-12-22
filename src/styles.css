@@ -142,3 +142,37 @@ kbd { display: inline-block; min-width: 28px; padding: 1px 7px; text-align: cent
 @media (max-width: 860px) and (max-height: 760px), (max-aspect-ratio: 95/100) and (max-height: 760px) { #lead, #line { display: none !important; } #dock { padding-top: 14px; } }
 @media (max-height: 559px) and (min-aspect-ratio: 95/100) { .intro { display: none; } .ticket { flex: 1; } #task { flex: 1; width: 100px; } .ticket .go { padding: 3px 14px 0; font-size: 20px; } #opening { gap: 10px; } #opening h1 { font-size: min(13.5vw, 30vh); } #opening .go { min-height: 48px; font-size: 23px; } }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; } }
+
+h3 { font: 700 23px/1.1 Khand, sans-serif; }
+.intro { min-width: 190px; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 16px; } #lead { grid-column: 1 / -1; order: 3; } #change { order: 2; min-height: 38px; justify-self: start; white-space: nowrap; } #legs { white-space: nowrap; }
+#departures { width: min(1120px, calc(100vw - 28px)); padding: 22px 30px 30px; background: #12303f; }
+#departures header { display: flex; justify-content: space-between; align-items: center; } #departures h2 { margin: 0; font-size: 40px; }
+.route { padding: 16px 0 18px; border-top: 2px solid rgb(238 244 238 / .16); } .route .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; } .route h3 { font-size: 29px; color: var(--board); } .route .head p { color: var(--soft); } .route .n { margin-left: auto; }
+.route ol { list-style: none; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 6px; } .route li { margin: 0; }
+.route li button { position: relative; display: grid; grid-template-columns: 14px 1fr; align-items: center; column-gap: 10px; width: 100%; min-height: 58px; padding: 6px 10px; text-align: left; background: rgb(238 244 238 / .07); border-radius: 3px; line-height: 1.15; }
+.route li button:hover { background: rgb(238 244 238 / .16); } .route li i { grid-row: span 2; width: 11px; height: 11px; border-radius: 50%; box-shadow: 0 0 0 2px rgb(238 244 238 / .5); } .route .got i { background: var(--board); box-shadow: 0 0 0 2px var(--board); }
+.route span { font-weight: 600; overflow-wrap: anywhere; } .route small { grid-column: 2; font-size: 13px; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.route [aria-current] { background: var(--board) !important; color: var(--ink); } .route [aria-current] small { color: inherit; } .route [aria-current] i { background: var(--ink); box-shadow: none; }
+#postcard { width: min(900px, calc(100vw - 28px), 104vh); padding: 18px; background: #12303f; } .photo { display: block; width: 100%; height: auto; }
+#share .row { justify-content: flex-start; } #share p { max-width: 52ch; }
+.stamps + h3 { margin-top: 20px; } .count + h3 { margin-top: 10px; } .spread section:first-child { max-height: 590px; overflow: auto; padding-right: 8px; }
+.week { margin: 0 0 14px; } .week figcaption { display: flex; justify-content: space-between; align-items: center; color: var(--soft); }
+.week ol { position: relative; list-style: none; display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; height: 150px; margin: 4px 0 26px; padding: 0; border-bottom: 1px solid rgb(238 244 238 / .3); }
+.week ol::before { content: ''; position: absolute; inset: auto 0 var(--aim); border-top: 1.5px dashed rgb(255 198 28 / .7); } .week li { position: relative; margin: 0; display: flex; flex-direction: column; justify-content: flex-end; text-align: center; height: 100%; }
+.week i { display: block; width: 100%; max-width: 34px; margin: 0 auto; background: #6fa9bd; border-radius: 4px 4px 0 0; } .week .met i { background: var(--board); } .week b { font-weight: 400; font-size: 13px; line-height: 1.2; } .week li span { position: absolute; top: calc(100% + 3px); left: 0; right: 0; font-size: 13px; color: var(--soft); }
+@media (max-width: 1180px) { #change { font-size: 15px; } }
+@media (max-width: 860px), (max-aspect-ratio: 95/100) { .intro { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; } #lead { order: 3; width: 100%; } #change { text-align: right; } #legs { align-self: center; min-height: 40px; } #departures, #book { padding: 14px 16px 18px; } .route .n { margin-left: 0; } .spread section:first-child { max-height: none; } }
+@media (max-height: 559px) and (min-aspect-ratio: 95/100) { #legs { display: none; } }
+@media (max-height: 559px) and (min-aspect-ratio: 95/100) { .intro { display: block; flex: none; min-width: 0; } .intro h2, .intro p { display: none !important; } }
+@media (max-width: 1180px) and (min-height: 560px) and (min-aspect-ratio: 95/100) { #task { width: 150px; } .intro { min-width: 150px; column-gap: 10px; grid-template-columns: 1fr; } #legs { font-size: 14px; white-space: normal; max-width: 74px; line-height: 1.15; text-align: left; } .pick button { padding: 0 7px; } }
+@media (max-width: 560px) { .route ol { grid-template-columns: 1fr 1fr; } .route li button { padding: 6px 8px; column-gap: 8px; } .route span { font-size: 15px; } .stamps span { font-size: 12px; letter-spacing: -.01em; } }
+@media (max-width: 1180px) and (min-aspect-ratio: 95/100) { .ticket { min-width: 0; } #task { flex: 1 1 60px; min-width: 60px; } #board { flex: none; max-width: 168px; white-space: normal; line-height: 1; } #title { font-size: 26px; } .intro { flex: 0 1 auto; } }
+@media (max-width: 960px) and (min-height: 560px) and (min-aspect-ratio: 95/100) { #title { font-size: 21px; } .pick button { padding: 0 5px; font-size: 15px; } .ticket { gap: 7px; } }
+@media (min-width: 1181px) and (min-aspect-ratio: 95/100) { .intro { row-gap: 0; } .intro h2 { line-height: 1; } #change { min-height: 32px; font-size: 15px; } #lead { font-size: 15px; line-height: 1.2; } }
+@media (min-width: 1181px) and (max-width: 1500px) and (min-aspect-ratio: 95/100) { #task { width: 180px; } }
+@media (max-width: 860px), (max-aspect-ratio: 95/100) { .ticket { flex-flow: row wrap; gap: 6px 10px; } #task { flex: 1 1 50%; width: 50%; } .pick, .ticket .go { flex: 1 0 100%; max-width: none !important; } #dock { padding-top: 14px; } #at-station { gap: 4px; } }
+@media (max-width: 860px) and (max-height: 760px), (max-aspect-ratio: 95/100) and (max-height: 760px) { #title { font-size: 24px; } #change { min-height: 34px; } .ticket .go { white-space: nowrap; font-size: 22px; } }
+@media (max-height: 559px) and (min-aspect-ratio: 95/100) { .ticket { flex-flow: row; } #task { flex: 1 1 60px; width: 60px; } .pick, .ticket .go { flex: none; } #board { max-width: 168px !important; } }
+@media (max-width: 860px) and (min-height: 560px), (max-aspect-ratio: 95/100) { #legs { order: 1; } .pick { order: 2; } .ticket .go { order: 3; } }
+@media (max-height: 559px) and (min-aspect-ratio: 95/100) { .pick button { padding: 0 4px; font-size: 15px; } #board { font-size: 17px; max-width: 128px !important; padding: 3px 10px 0; } .ticket { gap: 8px; } }
+@media (max-width: 420px) { nav button { min-width: 36px; } }

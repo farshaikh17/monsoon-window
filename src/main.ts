@@ -2,6 +2,7 @@ import '@fontsource/khand/latin-600.css';
 import '@fontsource/khand/latin-700.css';
 import '@fontsource/khand/devanagari-600.css';
 import '@fontsource/khand/devanagari-700.css';
+import '@fontsource/catamaran/tamil-700.css';
 import '@fontsource/mukta/latin-400.css';
 import '@fontsource/mukta/latin-600.css';
 import './styles.css';
@@ -11,12 +12,15 @@ import { Line, BRAKE } from './journey/world';
 import { STATIONS, nextStationIndex } from './journey/stations';
 import { describeMinutes, loadRides, saveRides, tally, type Ride } from './journey/rides';
 import { RAGAS } from './audio/raga';
-import { deserializePreset, serializePreset } from './preset';
+import { createShareableUrl, deserializePreset, serializePreset } from './preset';
+import { lightAt, readInvite, whereIs, writeInvite } from './journey/together';
 import { createStore } from './state';
 import type { CompartmentState, TimeOfDay, WindowState } from './types';
 import { Controls } from './ui/controls';
 import { StudyTimer } from './ui/timer';
 import { TicketBook } from './ui/book';
+import { Departures } from './ui/departures';
+import { Postcard } from './ui/postcard';
 import { TicketShow } from './ui/show';
 import { showToast } from './ui/toast';
 
@@ -31,38 +35,53 @@ function saveStation(n: number) { try { localStorage.setItem(PLACE_KEY, String(n
 function savedTaste(): Partial<CompartmentState> {
   try {
     const t = JSON.parse(localStorage.getItem(TASTE_KEY) ?? '{}'), ok = (n: unknown) => typeof n === 'number' && n >= 0 && n <= 1, m = t.mix;
-    return { ...deserializePreset(typeof t.look === 'string' ? t.look : ''), ...(m && ok(m.rain) && ok(m.train) && ok(m.music) ? { mix: { rain: m.rain, train: m.train, music: m.music } } : {}) };
-  } catch { return {}; }
+    return { ...(t.byClock !== false ? { byClock: true } : {}), ...deserializePreset(typeof t.look === 'string' ? t.look : ''), ...(m && ok(m.rain) && ok(m.train) && ok(m.music) ? { mix: { rain: m.rain, train: m.train, music: m.music } } : {}) };
+  } catch { return { byClock: true }; }
 }
 
 async function start() {
   const host = document.getElementById('app')!;
   // The signboards are painted with these, so they must arrive first.
-  await Promise.race([Promise.all([document.fonts.load('700 40px Khand', 'Roha'), document.fonts.load('700 40px Khand', 'रोहा'), document.fonts.load('600 20px Khand', 'खि')]), new Promise((r) => setTimeout(r, 3000))]);
+  await Promise.race([Promise.all([document.fonts.load('700 40px Khand', 'Roha'), document.fonts.load('700 40px Catamaran', 'உதகை'), document.fonts.load('700 40px Khand', 'रोहा'), document.fonts.load('600 20px Khand', 'खि')]), new Promise((r) => setTimeout(r, 3000))]);
 
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const preset = deserializePreset(location.hash), taste = savedTaste(); if (taste.speed === 'idle') delete taste.speed;
   if (preset.speed === 'idle') preset.speed = 'cruising'; // nothing leaves the station halted
-  const store = createStore({ ...taste, ...preset, reducedMotion: preset.reducedMotion ?? calm, stationIndex: savedStation() });
+  const store = createStore({ window: 'open', ...taste, ...preset, reducedMotion: preset.reducedMotion ?? calm, stationIndex: savedStation() });
+  if (preset.time) store.setState({ byClock: false }); else if (store.getState().byClock) store.setState({ time: lightAt(new Date()) });
+  const invite = readInvite(location.hash); if (invite) store.setState({ stationIndex: invite.station });
   const line = new Line(store.getState().stationIndex);
   const scene = new SceneRenderer(host, line, store.getState());
   const audio = new AudioEngine(line);
   scene.onLightning = (d) => audio.thunder(d);
 
-  let rides: Ride[] = loadRides(STATIONS.length), ridden = 0, haltEnds = 0, haltTimer = 0, awake: { release(): Promise<void> } | null = null;
+  let rides: Ride[] = loadRides(STATIONS.length), ridden = 0, haltEnds = 0, haltTimer = 0, tellMe = false, awake: { release(): Promise<void> } | null = null;
   const show = new TicketShow(() => scene.layout.diary, audio, () => store.getState().reducedMotion);
   const book = new TicketBook(() => rides, () => { rides = []; saveRides(rides); });
   const newRide = (minutes: number): Ride => ({ from: store.getState().stationIndex, to: nextIndex(), minutes, task: store.getState().task.trim(), at: Date.now() });
+  const departures = new Departures(() => store.getState().stationIndex, () => tally(rides, Date.now()).stamps, goTo), postcard = new Postcard();
+  /** Walks over to another platform. */
+  function goTo(i: number) {
+    if (store.getState().phase !== 'station') return; endHalt(); endWait(); line.moveTo(i); scene.setBoards(i); scene.halt = 0; saveStation(i); store.setState({ stationIndex: i, legs: 1 });
+  }
+  /** A line on the desktop, when the passenger has asked for one and is looking elsewhere. */
+  const tell = (title: string, body: string) => { try { if (tellMe && document.hidden) new Notification(title, { body, icon: './icon-192.png' }); } catch { /* not offered here */ } };
+  let waiter = 0;
+  function endWait() { clearInterval(waiter); if (store.getState().departsIn) store.setState({ departsIn: 0 }); }
+  /** Holds a shared train at the platform until its time. */
+  function waitFor(at: number) {
+    endWait(); endHalt(); const tick = () => { const left = Math.ceil((at - Date.now()) / 1000); if (left <= 0) { endWait(); void board((Date.now() - at) / 1000); } else store.setState({ departsIn: left }); }; waiter = window.setInterval(tick, 500); tick();
+  }
   /** A phone on the desk should keep showing the view. */
   const stayAwake = async (on: boolean) => { try { if (on && !document.hidden) awake = await navigator.wakeLock.request('screen'); else { await awake?.release(); awake = null; } } catch { /* not offered here */ } };
   document.addEventListener('visibilitychange', () => { if (!document.hidden && store.getState().phase !== 'station') void stayAwake(true); });
   function endHalt() { clearInterval(haltTimer); if (store.getState().haltSeconds) store.setState({ haltSeconds: 0 }); }
   function halt(minutes: number) {
     haltEnds = Date.now() + minutes * 60000; store.setState({ haltSeconds: minutes * 60 });
-    haltTimer = window.setInterval(() => { const left = Math.max(0, Math.round((haltEnds - Date.now()) / 1000)); store.setState({ haltSeconds: left }); if (!left) { clearInterval(haltTimer); audio.horn(); showToast('Break over. The train is ready when you are.', 6000); } }, 1000);
+    haltTimer = window.setInterval(() => { const left = Math.max(0, Math.round((haltEnds - Date.now()) / 1000)); store.setState({ haltSeconds: left }); if (!left) { clearInterval(haltTimer); const on = store.getState().legs > 1; tell('Break over', on ? `Leaving for ${STATIONS[nextIndex()].name}` : 'The train is ready when you are.'); if (on) { store.setState({ legs: store.getState().legs - 1 }); void show.putAway(); void board(); } else { audio.horn(); showToast('Break over. The train is ready when you are.', 6000); } } }, 1000);
   }
 
-  let stopAsked = false;
+  let stopAsked = false, missed = 0, poured = true;
   const timer = new StudyTimer(store, () => askToStop());
   const nextIndex = () => nextStationIndex(store.getState().stationIndex);
 
@@ -72,15 +91,19 @@ async function start() {
     store.setState({ stopRequested: true, speed: store.getState().speed === 'idle' ? 'cruising' : store.getState().speed });
   }
   function arrived() {
-    const s = store.getState(), i = nextIndex(), full = !s.openEnded && (!s.stopRequested || s.timerRemainingSeconds <= 0), minutes = full ? s.timerDurationMinutes : Math.floor((s.openEnded ? ridden : s.timerDurationMinutes * 60 - s.timerRemainingSeconds) / 60), ride = newRide(minutes);
-    rides.push(ride); saveRides(rides); lean(false); void stayAwake(false); void show.stamp(ride, rides.length);
-    stopAsked = false; timer.reset(); saveStation(i); scene.chaiFill = 1;
-    store.setState({ phase: 'station', stationIndex: i, stopRequested: false }); scene.setBoards(i); audio.playChime(); document.body.classList.remove('settled'); if (minutes >= 15) halt(minutes >= 45 ? 10 : 5);
+    const s = store.getState(), i = nextIndex(), full = !s.openEnded && (!s.stopRequested || s.timerRemainingSeconds <= 0), minutes = full ? s.timerDurationMinutes - missed : Math.floor((s.openEnded ? ridden : s.timerDurationMinutes * 60 - s.timerRemainingSeconds) / 60), ride = newRide(minutes);
+    rides.push(ride); saveRides(rides); lean(false); void stayAwake(false); void show.stamp(ride, rides.length); tell(`Arrived at ${STATIONS[i].name}`, minutes ? `${describeMinutes(minutes)} ridden${ride.task ? `: ${ride.task}` : ''}` : 'Your ticket is stamped.');
+    if (!full) store.setState({ legs: 1 });
+    stopAsked = false; timer.reset(); saveStation(i); poured = false;
+    store.setState({ phase: 'station', stationIndex: i, stopRequested: false }); scene.setBoards(i); audio.playChime(); document.body.classList.remove('settled'); if (minutes >= 15 || (full && store.getState().legs > 1)) halt(minutes >= 45 ? 10 : 5);
   }
-  async function board() {
+  /** `gone` seconds ago, for a train someone else is already on. */
+  async function board(gone = 0) {
     if (store.getState().phase !== 'station') return;
-    void sound(); endHalt(); ridden = 0; void stayAwake(true); void show.issue(newRide(store.getState().openEnded ? 0 : store.getState().timerDurationMinutes), rides.length + 1);
-    line.depart(); store.setState({ phase: 'riding', timerRemainingSeconds: store.getState().timerDurationMinutes * 60 });
+    void sound(); endHalt(); endWait(); if (gone > 0) store.setState({ openEnded: false }); ridden = 0; void stayAwake(true); void show.issue(newRide(store.getState().openEnded ? 0 : store.getState().timerDurationMinutes), rides.length + 1);
+    line.depart(); store.setState({ phase: 'riding', timerRemainingSeconds: Math.max(30, Math.round(store.getState().timerDurationMinutes * 60 - gone)) });
+    if (gone > 1) { for (let t = 0; t < gone; t += 0.05) line.step(0.05, 'cruising'); ridden = gone; }
+    missed = Math.floor(gone / 60);
     if (!store.getState().openEnded) timer.start();
     audio.horn(); if (store.getState().reducedMotion) line.cutToOpen();
   }
@@ -98,7 +121,27 @@ async function start() {
 
   function lean(on = scene.leanTo === 0) { scene.leanTo = on ? 1 : 0; controls.leaning(on); }
   function toggleRadio() { void sound().then(() => { const on = !store.getState().radio; audio.knob(); store.setState({ radio: on }); if (on) showToast(`On the radio: raga ${RAGAS[store.getState().time].name}`); }); }
-  function takeSeat() { void sound(); scene.leanTo = 0; controls.welcome('', false); }
+  function takeSeat() {
+    void sound(); scene.leanTo = 0; controls.welcome('', false); if (!joining) return; const q = whereIs(joining, Date.now()); store.setTimerDuration(joining.minutes); store.setState({ openEnded: false, speed: 'cruising' });
+    if (q.state === 'waiting') waitFor(joining.departs); else if (q.state === 'running') void board(q.seconds); else showToast('That train has come in. You can board the next one.', 5000); joining = null;
+  }
+  let joining = invite;
+  const copy = async (url: string, said: string) => { try { await navigator.clipboard.writeText(url); showToast(said, 5000); } catch { prompt('Copy this link', url); } };
+  function inviteFriend() {
+    const s = store.getState(), going = s.phase !== 'station', departs = going ? Date.now() - (s.timerDurationMinutes * 60 - s.timerRemainingSeconds) * 1000 : s.departsIn ? Date.now() + s.departsIn * 1000 : Date.now() + 180000;
+    void copy(`${createShareableUrl({ ...s, byClock: false, speed: 'cruising', openEnded: false })}&j=${writeInvite({ station: s.stationIndex, minutes: s.timerDurationMinutes, departs })}`, going ? 'Invitation copied. They will join you on this train.' : 'Invitation copied. The train leaves in three minutes.');
+    if (!going && !s.departsIn) { store.setState({ openEnded: false }); waitFor(departs); }
+  }
+  function cycleTime() {
+    const s = store.getState(); if (s.byClock) { store.cycleTime(); return; }
+    if (s.time === 'night') store.setState({ byClock: true, time: lightAt(new Date()) }); else store.cycleTime(); if (store.getState().byClock) showToast('The light now follows your own clock.');
+  }
+  setInterval(() => { const s = store.getState(), t = lightAt(new Date()); if (s.byClock && s.time !== t) store.setState({ time: t }); }, 30000);
+  const TELL = 'monsoon-window.tell';
+  async function notify(on: boolean) {
+    if (on && (await Notification.requestPermission()) !== 'granted') { showToast('Your browser is blocking notifications for this page.'); on = false; }
+    tellMe = on; const box = document.getElementById('notify') as HTMLInputElement | null; if (box) box.checked = on; try { localStorage.setItem(TELL, on ? '1' : ''); } catch { /* private window */ }
+  }
 
   const controls = new Controls(store, {
     board: () => void board(),
@@ -106,10 +149,13 @@ async function start() {
     pullChain,
     toggleLamp: () => { void sound(); scene.pullLamp(); audio.playPullClick(); store.toggleLamp(); },
     cycleWindow: () => { void sound(); audio.sash(); store.cycleWindow(); },
-    sip: () => { void sound(); if (scene.chaiFill <= 0.05) { showToast('The glass is empty. It is filled again at the next station.'); return; } audio.sip(); scene.chaiFill = Math.max(0, scene.chaiFill - 0.2); },
+    sip: () => { void sound(); if (scene.chaiFill <= 0.05) { if (store.getState().phase === 'station') { poured = false; scene.halt = Math.max(scene.halt, 13); } else showToast('The glass is empty. The chai seller is at the next station.'); return; } audio.sip(); scene.chaiFill = Math.max(0, scene.chaiFill - 0.2); },
     horn: () => { void sound().then(() => audio.horn()); },
-    toggleRadio, openBook: () => book.show(), lean: () => lean(), takeSeat,
+    toggleRadio, openBook: () => book.show(), lean: () => lean(), takeSeat, notify: (on) => void notify(on), cycleTime, departures: () => departures.show(), invite: inviteFriend,
+    share: () => void copy(createShareableUrl({ ...store.getState(), byClock: false }), 'Link copied. It opens with your window, lamp, light and timer.'),
+    postcard: () => { const s = store.getState(), i = s.stationIndex; scene.render(0, s); audio.shutter(); postcard.show(scene.canvas, scene.windowOnCanvas(), i, s.phase === 'station' ? null : `${STATIONS[i].name} to ${STATIONS[nextIndex()].name}`, { dawn: 'dawn', day: 'afternoon', dusk: 'dusk', night: 'night' }[s.time]); },
   });
+  try { if ('Notification' in window && Notification.permission === 'granted' && localStorage.getItem(TELL)) { tellMe = true; const box = document.getElementById('notify') as HTMLInputElement | null; if (box) box.checked = true; } } catch { /* private window */ }
   scene.onView = (v) => controls.view(v, scene.layout); controls.leaning(false);
   scene.onLayout = (l) => controls.place(l); controls.place(scene.layout);
 
@@ -136,17 +182,19 @@ async function start() {
   let hash = '', saving = 0;
   store.subscribe((s) => {
     audio.updateState(s);
-    const h = serializePreset(s), all = h + JSON.stringify(s.mix); if (all === hash) return; hash = all;
-    clearTimeout(saving); saving = window.setTimeout(() => { try { localStorage.setItem(TASTE_KEY, JSON.stringify({ look: h, mix: s.mix })); } catch { /* private window */ } try { history.replaceState(null, '', h); } catch { /* sandboxed frame */ } }, 250);
+    const h = serializePreset(s), all = h + s.byClock + JSON.stringify(s.mix); if (all === hash) return; hash = all;
+    clearTimeout(saving); saving = window.setTimeout(() => { try { localStorage.setItem(TASTE_KEY, JSON.stringify({ look: h, mix: s.mix, byClock: s.byClock })); } catch { /* private window */ } try { history.replaceState(null, '', h); } catch { /* sandboxed frame */ } }, 250);
   });
   window.addEventListener('hashchange', () => {
-    const p = deserializePreset(location.hash); if (!Object.keys(p).length) return;
+    const p = deserializePreset(location.hash); if (!Object.keys(p).length) return; if (p.byClock) p.time = lightAt(new Date()); else if (p.time) p.byClock = false;
     if (store.getState().phase !== 'station') { delete p.timerDurationMinutes; delete p.timerRemainingSeconds; delete p.speed; } else if (p.speed === 'idle') p.speed = 'cruising';
     store.setState(p);
   });
 
+  let topUp = false; audio.meet = scene.meet;
   function advance(dt: number) {
-    const s = store.getState(); if (s.phase === 'station') { line.v = 0; return; }
+    const s = store.getState(); if (s.phase === 'station') { line.v = 0; if (!poured && scene.halt > 13) { poured = true; if (scene.chaiFill < 0.95) { audio.pour(); topUp = true; } } if (topUp) { scene.chaiFill = Math.min(1, scene.chaiFill + dt * 0.45); if (scene.chaiFill >= 1) topUp = false; } return; }
+    if (s.speed !== 'idle' && !s.reducedMotion && scene.meet.step(dt, line)) audio.meetHorn();
     if (s.speed !== 'idle') ridden += dt;
     const left = s.timerRemainingSeconds;
     if (s.timerActive && !stopAsked) { if (left <= 60) line.reserve(); if (left <= line.stopSeconds()) stopAsked = true; }
@@ -166,7 +214,9 @@ async function start() {
   setInterval(() => { if (document.hidden) step(performance.now()); }, 500);
 
   const t = tally(rides, Date.now()), here = STATIONS[store.getState().stationIndex], tour = new URLSearchParams(location.search).get('mode') === 'showcase';
-  if (!tour) { scene.lean = scene.leanTo = 1; controls.welcome(t.rides ? `Welcome back. Your train is standing at ${here.name}${t.minutes ? `, ${describeMinutes(t.minutes)} into your journey` : ''}.` : 'A seat by the window, and an hour to yourself while the rain comes down the coast.', true); }
+  const q = joining && whereIs(joining, Date.now());
+  if (joining && q && !tour) { scene.lean = scene.leanTo = 1; const to = STATIONS[nextIndex()].name, m = Math.round(q.seconds / 60); controls.welcome(q.state === 'gone' ? `The train you were invited on has come in at ${to}. Another is standing at ${here.name}.` : q.state === 'waiting' ? `Someone has kept you a seat on the ${joining.minutes} minute train from ${here.name} to ${to}. It leaves in ${m < 1 ? 'under a minute' : m === 1 ? 'a minute' : `${m} minutes`}.` : `Someone has kept you a seat on the train from ${here.name} to ${to}. It left ${m < 1 ? 'just now' : m === 1 ? 'a minute ago' : `${m} minutes ago`}, and you can still catch it.`, true, q.state === 'gone' ? 'Take your seat' : 'Join them'); }
+  else if (!tour) { scene.lean = scene.leanTo = 1; controls.welcome(t.rides ? `Welcome back. Your train is standing at ${here.name}${t.minutes ? `, ${describeMinutes(t.minutes)} into your journey` : ''}.` : 'A seat by the window, and an hour to yourself while the rain comes down.', true); }
   document.body.classList.add('ready');
   if (tour) showcase();
   /** Hands-free tour for demos: rides on its own until someone touches it. */
@@ -176,7 +226,7 @@ async function start() {
     let i = 0; const id = setInterval(() => { const [time, w, lamp] = looks[i++ % looks.length]; store.setState({ time, window: w, lamp: lamp ? 'on' : 'off' }); }, 11000);
     const stop = () => { clearInterval(id); void sound(); }; addEventListener('pointerdown', stop, { once: true }); addEventListener('keydown', stop, { once: true });
   }
-  if (import.meta.env.DEV) Object.assign(window, { __mw: { store, line, scene, askToStop, BRAKE, audio, rides: () => rides, takeSeat } });
+  if (import.meta.env.DEV) Object.assign(window, { __mw: { store, line, scene, askToStop, BRAKE, audio, rides: () => rides, takeSeat, goTo } });
   else if (!import.meta.env.VITE_PREVIEW && 'serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('./sw.js').catch(() => undefined);
 }
 

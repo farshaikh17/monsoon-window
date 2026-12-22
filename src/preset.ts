@@ -5,7 +5,7 @@ export function serializePreset(state: CompartmentState): string {
   params.set('w', state.window);
   params.set('l', state.lamp);
   params.set('s', state.speed);
-  params.set('d', state.time);
+  params.set('d', state.byClock ? 'now' : state.time);
   params.set('p', state.rain);
   params.set('r', state.radio ? '1' : '0');
   params.set('m', state.muted ? '1' : '0');
@@ -40,7 +40,9 @@ export function deserializePreset(hash: string): Partial<CompartmentState> {
   }
 
   const timeVal = params.get('d');
-  if (timeVal === 'dawn' || timeVal === 'day' || timeVal === 'dusk' || timeVal === 'night') {
+  if (timeVal === 'now') {
+    patch.byClock = true;
+  } else if (timeVal === 'dawn' || timeVal === 'day' || timeVal === 'dusk' || timeVal === 'night') {
     patch.time = timeVal as TimeOfDay;
   } else if (patch.lamp) {
     // Links made before time of day had its own control: the lamp implied it.

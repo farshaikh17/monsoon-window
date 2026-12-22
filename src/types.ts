@@ -34,6 +34,12 @@ export interface CompartmentState {
   stationIndex: number;
   /** Seconds left of the break at the platform; 0 when there is none. */
   haltSeconds: number;
+  /** Rides still to come on a through ticket, counting this one. */
+  legs: number;
+  /** The light outside follows the passenger's own clock. */
+  byClock: boolean;
+  /** Seconds until a train shared with someone leaves; 0 when there is none. */
+  departsIn: number;
 }
 
 export const defaultState: CompartmentState = {
@@ -57,6 +63,9 @@ export const defaultState: CompartmentState = {
   stopRequested: false,
   stationIndex: 0,
   haltSeconds: 0,
+  legs: 1,
+  byClock: false,
+  departsIn: 0,
 };
 
 export type StateListener = (state: CompartmentState) => void;
