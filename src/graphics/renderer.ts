@@ -1,18 +1,22 @@
-import type { CompartmentState, TimeOfDay } from '../types';
+import type { CompartmentState, RainLevel, TimeOfDay } from '../types';
 import { STATIONS, nextStationIndex } from '../journey/stations';
 import { Line } from '../journey/world';
 import { buildAtlas, paintBoard, Atlas } from './atlas';
-import { Layout, layoutRoom, paintChai, paintProps, paintRoom, Rect } from './room';
-import { collectScenery, EYE, FOCAL, PLATFORM_HALF } from './scenery';
+import { Layout, layoutRoom, paintChai, paintCurtain, paintProps, paintRoom, Rect } from './room';
+import { collectScenery, FOCAL, PLATFORM_HALF } from './scenery';
 import { FULL_VS, PROP_FS, PROP_VS, RAIN_FS, ROOM_FS, SPRITE_FS, SPRITE_VS, WORLD_FS } from './shaders';
 
 type V3 = [number, number, number];
-interface Mood { top: V3; hor: V3; fog: V3; light: V3; night: number; glow: number; density: number }
+interface Mood { top: V3; hor: V3; fog: V3; light: V3; night: number; glow: number; density: number; mist: number }
 const MOODS: Record<TimeOfDay, Mood> = {
-  day: { top: [0.30, 0.38, 0.42], hor: [0.80, 0.87, 0.84], fog: [0.66, 0.76, 0.74], light: [1.02, 1.06, 0.98], night: 0, glow: 0.1, density: 0.0034 },
-  dusk: { top: [0.17, 0.19, 0.34], hor: [0.92, 0.56, 0.42], fog: [0.50, 0.39, 0.44], light: [0.60, 0.47, 0.50], night: 0.45, glow: 0.75, density: 0.0042 },
-  night: { top: [0.035, 0.055, 0.105], hor: [0.16, 0.235, 0.32], fog: [0.085, 0.135, 0.19], light: [0.19, 0.245, 0.36], night: 1, glow: 1, density: 0.0055 },
+  dawn: { top: [0.34, 0.42, 0.55], hor: [1.02, 0.80, 0.62], fog: [0.80, 0.74, 0.70], light: [0.90, 0.82, 0.78], night: 0.1, glow: 0.4, density: 0.0050, mist: 0.95 },
+  day: { top: [0.32, 0.41, 0.46], hor: [0.86, 0.92, 0.88], fog: [0.68, 0.78, 0.75], light: [1.06, 1.08, 0.98], night: 0, glow: 0.1, density: 0.0034, mist: 0.5 },
+  dusk: { top: [0.17, 0.19, 0.34], hor: [0.92, 0.56, 0.42], fog: [0.50, 0.39, 0.44], light: [0.60, 0.47, 0.50], night: 0.45, glow: 0.75, density: 0.0042, mist: 0.5 },
+  night: { top: [0.035, 0.055, 0.105], hor: [0.16, 0.235, 0.32], fog: [0.085, 0.135, 0.19], light: [0.22, 0.28, 0.40], night: 1, glow: 1, density: 0.0055, mist: 0.32 },
 };
+/** strength of the rain, weight of the cloud, how far the sky has broken, light let through */
+const RAIN: Record<RainLevel, [number, number, number, number]> = { easing: [0.28, 0.1, 1, 1.1], steady: [0.72, 0.5, 0, 1], downpour: [1.25, 1, 0, 0.84] };
+const PAD = 8;
 const mixN = (a: number, b: number, t: number) => a + (b - a) * t;
 const mixV = (a: V3, b: V3, t: number): V3 => [mixN(a[0], b[0], t), mixN(a[1], b[1], t), mixN(a[2], b[2], t)];
 
@@ -44,6 +48,7 @@ export class SceneRenderer {
   readonly canvas = document.createElement('canvas');
   layout!: Layout;
   onLayout: (l: Layout) => void = () => {};
+  onView: (v: { x: number; y: number; z: number }) => void = () => {};
   onLightning: (delay: number) => void = () => {};
   /** Sash position now, 0 closed to 1 open. The pointer can hold it. */
   sash = 0;
@@ -53,10 +58,15 @@ export class SceneRenderer {
   private gl: WebGL2RenderingContext;
   private world!: Program; private sprite!: Program; private rain!: Program; private room!: Program; private prop!: Program;
   private quad!: WebGLVertexArrayObject; private inst!: WebGLVertexArrayObject; private instBuf!: WebGLBuffer;
-  private data = new Float32Array(12 * 900);
+  private data = new Float32Array(12 * 1400);
   private atlas: Atlas; private boards: Record<number, string> = {}; private boardOrder = 0;
-  private atlasTex!: WebGLTexture; private worldTex!: WebGLTexture; private fbo!: WebGLFramebuffer; private roomTex!: WebGLTexture; private propTex!: WebGLTexture; private fingerTex!: WebGLTexture;
-  private props: HTMLCanvasElement; private chaiPainted = -1;
+  private atlasTex!: WebGLTexture; private worldTex!: WebGLTexture; private fbo!: WebGLFramebuffer; private roomTex!: WebGLTexture; private propTex!: WebGLTexture; private fingerTex!: WebGLTexture; private curtTex!: WebGLTexture;
+  private props: HTMLCanvasElement; private curtain: HTMLCanvasElement; private weather: [number, number, number, number] = RAIN.steady;
+  /** 0 seated, 1 leaning in until the window fills the screen. */
+  lean = 0; leanTo = 0; private view = { x: 0, y: 0, z: 1 };
+  /** Where the viewer's head is, -1 to 1, following the pointer. */
+  headTo = { x: 0, y: 0 }; private head = { x: 0, y: 0 };
+  private bagSwing = { a: 0, v: 0 }; private lastV = 0; private radioK = 0; private chaiPainted = -1;
   private finger = document.createElement('canvas'); private fingerInk = 0; private fingerDirty = true;
   private wW = 1; private wH = 1; private dpr = 1; private quality = 1; private slow = 0; private frames = 0;
   private breath = 0; private lampK = 0; private fog = 0.3; private mood: Mood = MOODS.day; private chainPull = 0; private lampPull = 0;
@@ -67,7 +77,7 @@ export class SceneRenderer {
     if (!gl) throw new Error('WebGL2 is not available');
     this.gl = gl;
     this.canvas.className = 'scene'; host.appendChild(this.canvas);
-    this.atlas = buildAtlas(); this.props = paintProps();
+    this.atlas = buildAtlas(); this.props = paintProps(); this.curtain = paintCurtain(); this.weather = RAIN[state.rain];
     this.finger.width = 768; this.finger.height = 512;
     this.sash = this.sashFor(state); this.mood = MOODS[state.time]; this.lampK = state.lamp === 'on' ? 1 : 0;
     this.setBoards(state.stationIndex);
@@ -89,7 +99,7 @@ export class SceneRenderer {
     ['iPos', 'iUv', 'iMisc'].forEach((n, i) => { const l = gl.getAttribLocation(this.sprite.p, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 48, i * 16); gl.vertexAttribDivisor(l, 1); });
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     this.atlasTex = this.texture(true); this.upload(this.atlasTex, this.atlas.canvas, true);
-    this.roomTex = this.texture(false); this.propTex = this.texture(true); this.fingerTex = this.texture(false); this.worldTex = this.texture(true);
+    this.roomTex = this.texture(false); this.propTex = this.texture(true); this.fingerTex = this.texture(false); this.worldTex = this.texture(true); this.curtTex = this.texture(true); this.upload(this.curtTex, this.curtain, true);
     this.fbo = gl.createFramebuffer()!; this.chaiPainted = -1; this.fingerDirty = true;
   }
   private texture(mips: boolean) {
@@ -122,11 +132,22 @@ export class SceneRenderer {
     this.layout = layoutRoom(w, h);
     const rs = Math.min(2, window.devicePixelRatio || 1), cv = document.createElement('canvas'); cv.width = Math.round(w * rs); cv.height = Math.round(h * rs);
     const c = cv.getContext('2d')!; c.scale(cv.width / w, cv.height / h); paintRoom(c, this.layout); this.upload(this.roomTex, cv, false);
-    const k = Math.min(1, Math.sqrt((1.5e6 * this.quality) / (this.canvas.width * this.canvas.height)));
-    this.wW = Math.max(2, Math.round(this.canvas.width * k)); this.wH = Math.max(2, Math.round(this.canvas.height * k));
+    // The world is drawn only as large as the opening, sharp enough for leaning in.
+    const { win } = this.layout, zoom = Math.min(1.35, this.leanScale()), ww = (win.w + PAD * 2) * this.dpr * zoom, wh = (win.h + PAD * 2) * this.dpr * zoom, k = Math.min(1, Math.sqrt((1.7e6 * this.quality) / (ww * wh)));
+    this.wW = Math.max(2, Math.round(ww * k)); this.wH = Math.max(2, Math.round(wh * k));
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.worldTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, this.wW, this.wH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.worldTex, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     this.onLayout(this.layout);
+  }
+
+  private leanScale() { const { w, h, win } = this.layout; return this.layout.portrait ? Math.min(2.4, h / (win.h + 40)) : Math.max(1, Math.min(w / (win.w + 12), h / (win.h + 34), 1.9)); }
+  /** Turns a point on the screen into a point in the compartment. */
+  toRoom(x: number, y: number) { const { w, h } = this.layout, v = this.view; return { x: (x - w / 2) / v.z + v.x, y: (y - h / 2) / v.z + v.y }; }
+  private moveView() {
+    const { w, h, win } = this.layout, e = this.lean * this.lean * (3 - 2 * this.lean), z = 1 + (this.leanScale() - 1) * e;
+    const cx = w / 2 + (win.x + win.w / 2 - w / 2) * e, cy = h / 2 + (win.y + win.h / 2 + 6 - h / 2) * e, mx = w / 2 / z, my = h / 2 / z;
+    const n = { x: Math.max(mx, Math.min(w - mx, cx)), y: Math.max(my, Math.min(h - my, cy)), z };
+    if (n.x !== this.view.x || n.y !== this.view.y || n.z !== this.view.z) { this.view = n; this.onView(n); }
   }
 
   private sashFor(s: CompartmentState) { return s.window === 'closed' ? 0 : s.window === 'half' ? 0.5 : 1; }
@@ -148,8 +169,15 @@ export class SceneRenderer {
     // Halve the load if this machine cannot keep up.
     if (this.frames++ > 30 && document.visibilityState === 'visible') { this.slow = this.slow * 0.96 + (dt > 0.03 ? 0.04 : 0); if (this.slow > 0.7 && this.quality > 0.3) { this.quality *= 0.7; this.slow = 0; this.frames = 0; this.resize(); } }
     const ease = (r: number) => 1 - Math.exp(-dt * r), snap = !this.started; this.started = true;
-    const goal = MOODS[state.time], mk = snap ? 1 : ease(0.9), m = this.mood;
-    this.mood = { top: mixV(m.top, goal.top, mk), hor: mixV(m.hor, goal.hor, mk), fog: mixV(m.fog, goal.fog, mk), light: mixV(m.light, goal.light, mk), night: mixN(m.night, goal.night, mk), glow: mixN(m.glow, goal.glow, mk), density: mixN(m.density, goal.density, mk) };
+    const goal = MOODS[state.time], mk = snap ? 1 : ease(0.9), m = this.mood, still = state.reducedMotion;
+    this.weather = this.weather.map((v, i) => mixN(v, RAIN[state.rain][i], snap ? 1 : ease(0.7))) as typeof this.weather;
+    this.lean = still ? this.leanTo : this.lean + (this.leanTo - this.lean) * ease(1.7); if (Math.abs(this.lean - this.leanTo) < 0.001) this.lean = this.leanTo; this.moveView();
+    this.head.x += ((still ? 0 : this.headTo.x) - this.head.x) * ease(3); this.head.y += ((still ? 0 : this.headTo.y) - this.head.y) * ease(3);
+    this.radioK += ((state.radio ? 1 : 0) - this.radioK) * ease(8);
+    // The bag swings as the coach gathers speed, brakes and rocks.
+    const pull = dt > 0 && !still ? Math.max(-1.6, Math.min(1.6, (this.line.v - this.lastV) / Math.max(dt, 0.016))) : 0; this.lastV = this.line.v; const b = this.bagSwing, h = Math.min(dt, 0.04);
+    b.v += (-b.a * 16 - b.v * 0.9 + pull * 0.55 + (still ? 0 : Math.sin(this.t * 2.1) * this.line.v * 0.012)) * h; b.a = Math.max(-0.4, Math.min(0.4, b.a + b.v * h));
+    this.mood = { top: mixV(m.top, goal.top, mk), hor: mixV(m.hor, goal.hor, mk), fog: mixV(m.fog, goal.fog, mk), light: mixV(m.light, goal.light, mk), night: mixN(m.night, goal.night, mk), glow: mixN(m.glow, goal.glow, mk), density: mixN(m.density, goal.density, mk), mist: mixN(m.mist, goal.mist, mk) };
     this.lampK += ((state.lamp === 'on' ? 1 : 0) - this.lampK) * ease(9);
     if (!this.sashHeld) this.sash += (this.sashFor(state) - this.sash) * ease(5.5);
     // Breath mists a shut window slowly; opening it clears the glass fast.
@@ -165,39 +193,42 @@ export class SceneRenderer {
   private strikes(dt: number, state: CompartmentState) {
     this.flash *= Math.exp(-dt * 5); this.nextStrike -= dt;
     if (this.nextStrike > 0) return;
-    this.nextStrike = 26 + Math.random() * 45;
+    this.nextStrike = state.rain === 'downpour' ? 12 + Math.random() * 24 : 30 + Math.random() * 50;
+    if (state.rain === 'easing') return;
     if (this.line.tunnelDepth() > 0) return;
     if (!state.reducedMotion) this.flash = 0.45 + Math.random() * 0.35;
     this.onLightning(1.2 + Math.random() * 3.2);
   }
 
-  private common(p: Program, aspectH: number) {
-    const m = this.mood, L = this.line, r = L.feature('river', L.x - 420, L.x + 420), t = L.feature('tunnel', L.x - 100, L.x + 100), s = L.stations, a = s[0], b = s[1];
-    p.set('uRes', this.wW, this.wH).set('uCam', L.x).set('uT', this.t).set('uHor', aspectH).set('uF', FOCAL).set('uH', EYE)
-      .set('uSkyTop', ...m.top).set('uSkyHor', ...m.hor).set('uFog', ...m.fog).set('uLight', ...m.light).set('uNight', m.night).set('uFlash', this.flash).set('uFogD', m.density)
+  private common(p: Program, cam: number, eye: number, hor: number, p0: [number, number], ps: number) {
+    const m = this.mood, L = this.line, r = L.feature('river', cam - 460, cam + 460), t = L.feature('tunnel', cam - 100, cam + 100), s = L.stations, a = s[0], b = s[1], k = this.weather[3];
+    p.set('uRes', this.wW, this.wH).set('uP0', ...p0).set('uPs', ps).set('uHills', L.leg.hills).set('uGrey', this.weather[1]).set('uBreak', this.weather[2])
+      .set('uCam', cam).set('uT', this.t).set('uHor', hor).set('uF', FOCAL).set('uH', eye)
+      .set('uSkyTop', ...m.top).set('uSkyHor', m.hor[0] * k, m.hor[1] * k, m.hor[2] * k).set('uFog', m.fog[0] * k, m.fog[1] * k, m.fog[2] * k).set('uLight', m.light[0] * k, m.light[1] * k, m.light[2] * k).set('uNight', m.night).set('uFlash', this.flash).set('uFogD', m.density * (0.85 + this.weather[0] * 0.3))
       .set('uRiver', r?.from ?? 0, r?.to ?? 0).set('uTunnel', t?.from ?? 0, t?.to ?? 0)
       .set('uPlat', a.x - PLATFORM_HALF, a.x + PLATFORM_HALF, b ? b.x - PLATFORM_HALF : 0, b ? b.x + PLATFORM_HALF : 0);
   }
 
   private drawWorld(state: CompartmentState) {
-    const gl = this.gl, { win, h } = this.layout, v = state.reducedMotion ? 0 : this.line.v;
-    // Horizon sits a little above the middle of the opening.
-    const hor = 1 - (2 * (win.y + win.h * 0.46)) / h;
+    const gl = this.gl, { win, h, w } = this.layout, still = state.reducedMotion, v = still ? 0 : this.line.v, rock = v * 0.0011;
+    // Horizon a little above the middle of the opening. The frame stays put while the head moves, so near things slide against far ones.
+    const cam = this.line.x + this.head.x * 0.55, eye = this.line.eye() - this.head.y * 0.22 + rock * (Math.sin(this.t * 5.3) + 0.6 * Math.sin(this.t * 8.9));
+    const drop = Math.max(0, eye - 6) * 0.012, hor = 1 - (2 * (win.y + win.h * (0.46 - drop))) / h + this.head.y * 0.012;
+    const ps = (2 / h) * ((win.h + PAD * 2) / this.wH), p0: [number, number] = [((win.x - PAD - w / 2) * 2) / h, 1 - (2 * (win.y + win.h + PAD)) / h], args = [cam, eye, hor, p0, ps] as const;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.viewport(0, 0, this.wW, this.wH);
-    // Only the part behind the window is ever seen.
-    const k = this.wH / h; gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.floor((win.x - 24) * k), Math.floor((h - win.y - win.h - 24) * k), Math.ceil((win.w + 48) * k), Math.ceil((win.h + 48) * k));
-    gl.disable(gl.BLEND); gl.bindVertexArray(this.quad); this.world.use(); this.common(this.world, hor); this.world.set('uBlur', v * 0.02); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.disable(gl.BLEND); gl.bindVertexArray(this.quad); this.world.use(); this.common(this.world, ...args); this.world.set('uBlur', v * 0.02); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const n = collectScenery(this.data, this.line, this.wW / this.wH, this.atlas.sprites, this.boards, this.mood.glow);
+    const air = { glow: this.mood.glow, night: this.mood.night, mist: this.mood.mist * (0.7 + this.weather[2] * 0.35), t: this.t, calm: still };
+    const n = collectScenery(this.data, this.line, cam, eye, (win.w + PAD * 2) / h / FOCAL, this.atlas.sprites, this.boards, air);
     gl.bindVertexArray(this.inst); gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.data.subarray(0, n * 12));
-    this.sprite.use(); this.common(this.sprite, hor); this.sprite.tex('uAtlas', 0, this.atlasTex); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
-    gl.bindVertexArray(this.quad); this.rain.use(); this.common(this.rain, hor); this.rain.set('uSlant', 0.1 + v * 0.022).set('uBars', 1 - (win.y + win.h) / h, 1 - win.y / h, 4, 1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    gl.disable(gl.SCISSOR_TEST); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.worldTex); gl.generateMipmap(gl.TEXTURE_2D);
+    this.sprite.use(); this.common(this.sprite, ...args); this.sprite.tex('uAtlas', 0, this.atlasTex); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+    gl.bindVertexArray(this.quad); this.rain.use(); this.common(this.rain, ...args); this.rain.set('uRain', this.weather[0]).set('uSlant', 0.1 + v * 0.022).set('uBars', 1 - (win.y + win.h) / h, 1 - win.y / h, 4, 1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.worldTex); gl.generateMipmap(gl.TEXTURE_2D);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
   private drawRoom(state: CompartmentState) {
-    const gl = this.gl, L = this.layout, { win, h, w } = L, m = this.mood, dark = this.line.tunnelDepth();
+    const gl = this.gl, L = this.layout, { win, h, w } = L, V = this.view, k = this.weather[3], m = { ...this.mood, light: this.mood.light.map((x) => x * k) as V3, hor: this.mood.hor.map((x) => x * k) as V3 }, dark = this.line.tunnelDepth();
     if (this.fingerInk > 0 && (this.frames & 15) === 0) { // the glass mists over again
       this.fingerInk--; const c = this.finger.getContext('2d')!; c.save(); c.shadowBlur = 0; c.globalCompositeOperation = 'destination-out'; c.fillStyle = 'rgba(0,0,0,.022)'; c.fillRect(0, 0, 768, 512); c.restore(); if (this.fingerInk <= 0) c.clearRect(0, 0, 768, 512); this.fingerDirty = true;
     }
@@ -205,20 +236,33 @@ export class SceneRenderer {
     gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.disable(gl.BLEND); gl.bindVertexArray(this.quad);
     let street = 0; for (const s of this.line.stations) for (let k = -4; k <= 4; k++) { const d = (s.x + k * 15.5 + 7.6 - this.line.x) / 4; street += Math.exp(-d * d); }
     this.room.use().tex('uWorld', 0, this.worldTex).tex('uRoom', 1, this.roomTex).tex('uFinger', 2, this.fingerTex)
-      .set('uCss', w, h).set('uDpr', this.canvas.width / w).set('uT', this.t).set('uSash', this.sash).set('uFogAmt', this.fog).set('uLamp', this.lampK).set('uNight', m.night).set('uFlash', this.flash).set('uDark', dark)
+      .set('uView', V.x, h - V.y, V.z).set('uPad', PAD, PAD).set('uRain', this.weather[0]).set('uCss', w, h).set('uDpr', this.canvas.width / w).set('uT', this.t).set('uSash', this.sash).set('uFogAmt', this.fog).set('uLamp', this.lampK).set('uNight', m.night).set('uFlash', this.flash).set('uDark', dark)
       .set('uV', state.reducedMotion ? 0 : Math.min(1, this.line.v / 25)).set('uWin', win.x, h - win.y - win.h, win.x + win.w, h - win.y).set('uLight', ...m.light).set('uSkyHor', ...m.hor).set('uLampPos', L.bulb.x, h - L.bulb.y).set('uStreet', street * 0.05 * m.glow);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     const fill = Math.round(this.chaiFill * 100);
     if (fill !== this.chaiPainted) { paintChai(this.props.getContext('2d')!, 700, 0, fill / 100); this.upload(this.propTex, this.props, true); this.chaiPainted = fill; }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    this.prop.use().tex('uTex', 0, this.propTex).set('uCss', w, h).set('uT', this.t);
+    this.prop.use().tex('uTex', 0, this.propTex).set('uView', V.x, h - V.y, V.z).set('uRot', 0).set('uPiv', 0, 0).set('uCss', w, h).set('uT', this.t);
     const lit = (at: Rect, day: number): V3 => { const r = Math.hypot(at.x + at.w / 2 - L.bulb.x, at.y + at.h / 2 - L.bulb.y) / win.h, k = this.lampK * (1.1 * Math.exp(-r * 3.2) + 0.32 * Math.exp(-r * 1.1)), o = day * (1 - dark * 0.8); return [m.light[0] * o + k + 0.03, m.light[1] * o + k * 0.68 + 0.04, m.light[2] * o + k * 0.36 + 0.05]; };
     const draw = (r: Rect, u: Rect, l: V3, glow = 0) => { this.prop.set('uRect', r.x, r.y, r.w, r.h).set('uUv', u.x / 1024, u.y / 512, u.w / 1024, u.h / 512).set('uL', ...l).set('uGlow', glow).set('uKind', 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
     draw({ ...L.lamp, y: L.lamp.y + Math.sin(this.lampPull * Math.PI) * 2 }, { x: 0, y: 0, w: 200, h: 256 }, lit(L.lamp, 0.5), this.lampK);
     const cl = lit(L.chain, 0.5), pull = Math.sin(this.chainPull * Math.PI) * 13;
     draw({ x: L.chain.x, y: L.chain.y + L.chain.h * 0.48 + pull, w: L.chain.w, h: L.chain.h * 0.5 }, { x: 256, y: 150, w: 346, h: 122 }, cl);
     draw({ x: L.chain.x, y: L.chain.y, w: L.chain.w, h: L.chain.w * 0.388 }, { x: 256, y: 0, w: 350, h: 136 }, cl);
+    if (L.bag) { // hook first, then the bag swinging from it
+      const s = L.bag.w / 104, px = L.bag.x + 50 * s, py = L.bag.y + 12 * s;
+      this.prop.set('uPiv', px, py).set('uRot', -this.bagSwing.a); draw(L.bag, { x: 620, y: 268, w: 104, h: 226 }, lit(L.bag, 0.62)); this.prop.set('uRot', 0).set('uPiv', 0, 0);
+    }
+    draw(L.diary, { x: 330, y: 280, w: 164, h: 222 }, lit(L.diary, 0.8));
+    draw(L.radio, { x: 4, y: 270, w: 300, h: 238 }, lit(L.radio, 0.8), this.radioK * 0.5);
     const tl = lit(L.chai, 0.85); draw(L.chai, { x: 700, y: 0, w: 180, h: 256 }, tl);
     if (this.chaiFill > 0.05) { this.prop.set('uKind', 1).set('uGlow', Math.min(1, this.chaiFill * 1.6)).set('uL', tl[0] * 0.8, tl[1] * 0.8, tl[2] * 0.8).set('uRect', L.chai.x - L.chai.w * 0.4, L.chai.y - L.chai.h * 1.15, L.chai.w * 1.8, L.chai.h * 1.35); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    // Curtains hang in front of everything, daylight showing through them.
+    const draught = state.reducedMotion ? 0 : (0.12 + this.sash * 0.5) * (0.3 + Math.min(1, this.line.v / 18)), C = L.curtain;
+    this.prop.tex('uTex', 0, this.curtTex).set('uKind', 2).set('uGlow', draught);
+    for (const side of [0, 1]) {
+      const at = { ...C, x: side ? w - C.x - C.w : C.x }, l = lit({ ...at, h: C.h * 0.5 }, 0.74);
+      this.prop.set('uL', ...l).set('uRect', at.x, at.y, at.w, at.h).set('uUv', side, 0, side ? -1 : 1, 1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
   }
 }

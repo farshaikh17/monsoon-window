@@ -1,0 +1,33 @@
+// Lets the compartment open with no connection. Pages come from the network first,
+// so a new version is always picked up; built files carry a hash and never change.
+const CACHE = 'monsoon-window-1';
+self.addEventListener('install', (e) => {
+  e.waitUntil((async () => {
+    const cache = await caches.open(CACHE), page = await fetch('./', { cache: 'no-cache' }), html = await page.clone().text();
+    await cache.put('./', page);
+    const first = [...html.matchAll(/(?:src|href)="(\.\/[^"]+)"/g)].map((m) => m[1]);
+    await cache.addAll(first);
+    // Typefaces are named inside the stylesheet.
+    for (const css of first.filter((f) => f.endsWith('.css'))) {
+      const url = new URL(css, self.registration.scope), text = await (await cache.match(css, { ignoreVary: true })).text();
+      await cache.addAll([...text.matchAll(/url\(([^)"']+\.woff2)\)/g)].map((m) => new URL(m[1], url).href));
+    }
+    await self.skipWaiting();
+  })());
+});
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname === '/mcp' || url.pathname.startsWith('/api/')) return;
+  if (e.request.mode === 'navigate') {
+    e.respondWith((async () => {
+      try { const res = await fetch(e.request); if (res.ok) { const c = await caches.open(CACHE); e.waitUntil(c.put('./', res.clone())); } return res; }
+      catch { return (await caches.match('./', { ignoreVary: true })) ?? Response.error(); }
+    })());
+    return;
+  }
+  e.respondWith((async () => {
+    const hit = await caches.match(e.request, { ignoreVary: true }); if (hit) return hit;
+    const res = await fetch(e.request); if (res.ok && url.pathname.includes('/assets/')) { const c = await caches.open(CACHE); e.waitUntil(c.put(e.request, res.clone())); } return res;
+  })());
+});

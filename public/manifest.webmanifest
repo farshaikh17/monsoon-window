@@ -1,0 +1,17 @@
+{
+  "name": "Monsoon Window",
+  "short_name": "Monsoon",
+  "description": "A window seat on the Konkan line in the rain. Choose how long to focus; the train reaches the next station when your time is up.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#16384a",
+  "theme_color": "#16384a",
+  "categories": ["productivity", "lifestyle"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

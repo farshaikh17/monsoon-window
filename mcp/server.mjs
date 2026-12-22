@@ -16,8 +16,10 @@ function buildPresetHash(args = {}) {
   const v = typeof args.volume === 'number' ? Math.max(0, Math.min(100, Math.round(args.volume))) : 75;
   const rm = args.reducedMotion === true ? '1' : '0';
   const t = typeof args.timerMinutes === 'number' ? Math.max(1, Math.min(120, Math.round(args.timerMinutes))) : 25;
-  const d = ['day', 'dusk', 'night'].includes(String(args.time)) ? `&d=${String(args.time)}` : '';
-  return `#w=${w}&l=${l}&s=${s}&m=${m}&v=${v}&rm=${rm}&t=${t}${d}`;
+  const d = ['dawn', 'day', 'dusk', 'night'].includes(String(args.time)) ? `&d=${String(args.time)}` : '';
+  const p = ['easing', 'steady', 'downpour'].includes(String(args.rain)) ? `&p=${String(args.rain)}` : '';
+  const r = typeof args.radio === 'boolean' ? `&r=${args.radio ? 1 : 0}` : '';
+  return `#w=${w}&l=${l}&s=${s}&m=${m}&v=${v}&rm=${rm}&t=${t}${d}${p}${r}`;
 }
 
 function buildMcpAppHtml(targetUrl) {
@@ -89,7 +91,9 @@ function handleMessage(msg) {
                   window: { type: 'string', enum: ['closed', 'half', 'open'] },
                   lamp: { type: 'string', enum: ['off', 'on'] },
                   speed: { type: 'string', enum: ['idle', 'cruising', 'express'] },
-                  time: { type: 'string', enum: ['day', 'dusk', 'night'], description: 'Time of day outside' },
+                  time: { type: 'string', enum: ['dawn', 'day', 'dusk', 'night'], description: 'Time of day outside' },
+                  rain: { type: 'string', enum: ['easing', 'steady', 'downpour'], description: 'How hard it is raining' },
+                  radio: { type: 'boolean', description: 'Play the radio: flute and santoor over a drone' },
                   timerMinutes: { type: 'number' },
                 },
               },
@@ -110,7 +114,9 @@ function handleMessage(msg) {
                   window: { type: 'string', enum: ['closed', 'half', 'open'] },
                   lamp: { type: 'string', enum: ['off', 'on'] },
                   speed: { type: 'string', enum: ['idle', 'cruising', 'express'] },
-                  time: { type: 'string', enum: ['day', 'dusk', 'night'], description: 'Time of day outside' },
+                  time: { type: 'string', enum: ['dawn', 'day', 'dusk', 'night'], description: 'Time of day outside' },
+                  rain: { type: 'string', enum: ['easing', 'steady', 'downpour'], description: 'How hard it is raining' },
+                  radio: { type: 'boolean', description: 'Play the radio: flute and santoor over a drone' },
                   timerMinutes: { type: 'number' },
                 },
               },

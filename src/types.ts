@@ -1,7 +1,10 @@
 export type WindowState = 'closed' | 'half' | 'open';
 export type LampState = 'off' | 'on';
 export type TrainSpeed = 'idle' | 'cruising' | 'express';
-export type TimeOfDay = 'day' | 'dusk' | 'night';
+export type TimeOfDay = 'dawn' | 'day' | 'dusk' | 'night';
+export type RainLevel = 'easing' | 'steady' | 'downpour';
+/** Balance between the parts of the sound, each 0 to 1. */
+export interface Mix { rain: number; train: number; music: number }
 /** station: standing at a platform. riding: under way. arriving: slowing into the next station. */
 export type RidePhase = 'station' | 'riding' | 'arriving';
 
@@ -10,6 +13,11 @@ export interface CompartmentState {
   lamp: LampState;
   speed: TrainSpeed;
   time: TimeOfDay;
+  rain: RainLevel;
+  radio: boolean;
+  mix: Mix;
+  /** What this ride is for. Printed on the ticket; never put in a link. */
+  task: string;
   muted: boolean;
   volume: number;
   reducedMotion: boolean;
@@ -24,6 +32,8 @@ export interface CompartmentState {
   stopRequested: boolean;
   /** Index into STATIONS of the last station the train stood at. */
   stationIndex: number;
+  /** Seconds left of the break at the platform; 0 when there is none. */
+  haltSeconds: number;
 }
 
 export const defaultState: CompartmentState = {
@@ -31,6 +41,10 @@ export const defaultState: CompartmentState = {
   lamp: 'off',
   speed: 'cruising',
   time: 'day',
+  rain: 'steady',
+  radio: false,
+  mix: { rain: 0.8, train: 0.7, music: 0.6 },
+  task: '',
   muted: false,
   volume: 0.75,
   reducedMotion: false,
@@ -42,6 +56,7 @@ export const defaultState: CompartmentState = {
   openEnded: false,
   stopRequested: false,
   stationIndex: 0,
+  haltSeconds: 0,
 };
 
 export type StateListener = (state: CompartmentState) => void;

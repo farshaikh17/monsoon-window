@@ -1,4 +1,4 @@
-import { CompartmentState, WindowState, LampState, TrainSpeed, TimeOfDay } from './types';
+import { CompartmentState, WindowState, LampState, TrainSpeed, TimeOfDay, RainLevel } from './types';
 
 export function serializePreset(state: CompartmentState): string {
   const params = new URLSearchParams();
@@ -6,6 +6,8 @@ export function serializePreset(state: CompartmentState): string {
   params.set('l', state.lamp);
   params.set('s', state.speed);
   params.set('d', state.time);
+  params.set('p', state.rain);
+  params.set('r', state.radio ? '1' : '0');
   params.set('m', state.muted ? '1' : '0');
   params.set('v', Math.round(state.volume * 100).toString());
   params.set('rm', state.reducedMotion ? '1' : '0');
@@ -38,11 +40,21 @@ export function deserializePreset(hash: string): Partial<CompartmentState> {
   }
 
   const timeVal = params.get('d');
-  if (timeVal === 'day' || timeVal === 'dusk' || timeVal === 'night') {
+  if (timeVal === 'dawn' || timeVal === 'day' || timeVal === 'dusk' || timeVal === 'night') {
     patch.time = timeVal as TimeOfDay;
   } else if (patch.lamp) {
     // Links made before time of day had its own control: the lamp implied it.
     patch.time = patch.lamp === 'on' ? 'night' : 'dusk';
+  }
+
+  const rainVal = params.get('p');
+  if (rainVal === 'easing' || rainVal === 'steady' || rainVal === 'downpour') {
+    patch.rain = rainVal as RainLevel;
+  }
+
+  const radioVal = params.get('r');
+  if (radioVal === '1' || radioVal === '0') {
+    patch.radio = radioVal === '1';
   }
 
   const mutedVal = params.get('m');

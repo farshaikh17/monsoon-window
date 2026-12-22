@@ -79,7 +79,7 @@ function crown(c: Ctx, cx: number, cy: number, rx: number, ry: number, r: () => 
       const a = r() * Math.PI * 2, d = Math.pow(r(), 0.55);
       const x = l.x + Math.cos(a) * rx * l.r * d, y = l.y + Math.sin(a) * ry * l.r * 1.15 * d;
       const up = -Math.sin(a) * d, gy = (cy - y) / ry;
-      const k = 0.62 + up * 0.36 + gy * 0.2 + (r() - 0.5) * 0.24;
+      const k = 0.55 + up * 0.42 + gy * 0.28 + (r() - 0.5) * 0.24 + (up > 0.55 ? 0.22 : 0);
       c.fillStyle = shade(col[0], col[1], col[2], Math.max(0.22, k));
       c.beginPath(); c.ellipse(x, y, size * (0.6 + r() * 0.8), size * (0.35 + r() * 0.4), r() * 3, 0, 7); c.fill();
     }
@@ -143,6 +143,23 @@ const house = (wall: string, door: string): Painter => (c, w, h, r) => {
     }
   }
   c.fillStyle = 'rgb(112,46,28)'; c.fillRect(w * 0.235, ridge - h * 0.02, w * 0.53, h * 0.028);
+};
+/** Whitewashed village church of Goa. */
+const church: Painter = (c, w, h, r) => {
+  const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgb(248,246,236)'); g.addColorStop(1, 'rgb(186,190,186)');
+  c.fillStyle = g; c.fillRect(w * 0.1, h * 0.5, w * 0.8, h * 0.5); for (const x of [0.08, 0.72]) { c.fillRect(w * x, h * 0.3, w * 0.2, h * 0.7); c.beginPath(); c.moveTo(w * x, h * 0.3); c.lineTo(w * (x + 0.1), h * 0.17); c.lineTo(w * (x + 0.2), h * 0.3); c.fill(); }
+  c.beginPath(); c.moveTo(w * 0.28, h * 0.5); c.bezierCurveTo(w * 0.32, h * 0.38, w * 0.4, h * 0.4, w * 0.42, h * 0.27); c.lineTo(w * 0.58, h * 0.27); c.bezierCurveTo(w * 0.6, h * 0.4, w * 0.68, h * 0.38, w * 0.72, h * 0.5); c.fill();
+  c.fillStyle = 'rgb(230,226,210)'; c.fillRect(w * 0.488, h * 0.12, w * 0.024, h * 0.16); c.fillRect(w * 0.455, h * 0.16, w * 0.09, h * 0.022);
+  c.fillStyle = 'rgba(70,82,92,.7)'; for (const [x, y] of [[0.14, 0.38], [0.78, 0.38], [0.14, 0.58], [0.78, 0.58], [0.34, 0.56], [0.58, 0.56]]) { c.beginPath(); c.roundRect(w * x, h * y, w * 0.08, h * 0.1, [w * 0.04, w * 0.04, 0, 0]); c.fill(); }
+  c.fillStyle = 'rgb(82,48,34)'; c.beginPath(); c.roundRect(w * 0.43, h * 0.76, w * 0.14, h * 0.24, [w * 0.07, w * 0.07, 0, 0]); c.fill();
+  c.fillStyle = 'rgba(120,128,122,.5)'; for (const y of [0.52, 0.72]) c.fillRect(w * 0.08, h * y, w * 0.84, h * 0.012);
+  for (let i = 0; i < 70; i++) { c.fillStyle = `rgba(74,82,70,${r() * 0.14})`; c.fillRect(w * (0.1 + r() * 0.8), h * (0.5 + r() * 0.2), w * 0.008, h * (0.04 + r() * 0.22)); }
+};
+/** An egret on the wing, seen from the side. */
+const flier = (up: number): Painter => (c, w, h) => {
+  c.fillStyle = 'rgb(250,252,250)'; c.beginPath(); c.ellipse(w * 0.5, h * 0.55, w * 0.2, h * 0.07, 0, 0, 7); c.fill(); c.fillRect(w * 0.62, h * 0.51, w * 0.16, h * 0.05); c.fillStyle = 'rgb(236,170,48)'; c.fillRect(w * 0.77, h * 0.52, w * 0.08, h * 0.03);
+  c.fillStyle = 'rgb(56,56,52)'; c.fillRect(w * 0.1, h * 0.55, w * 0.22, h * 0.025);
+  for (const [k, col] of [[0.8, 'rgb(206,214,212)'], [1, 'rgb(250,252,250)']] as const) { c.fillStyle = col; c.beginPath(); c.moveTo(w * 0.42, h * 0.55); c.quadraticCurveTo(w * (0.4 - 0.1 * k), h * (0.55 - up * 0.3 * k), w * (0.3 - 0.06 * k), h * (0.55 - up * 0.5 * k)); c.quadraticCurveTo(w * 0.52, h * (0.55 - up * 0.3), w * 0.62, h * 0.55); c.fill(); }
 };
 const temple: Painter = (c, w, h) => {
   const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgb(236,232,214)'); g.addColorStop(1, 'rgb(150,150,142)');
@@ -238,6 +255,8 @@ const DEFS: [string, number, number, number, Painter][] = [
   ['tree0', 460, 15, 12, broad([72, 104, 40], 0.36)], ['tree1', 460, 13, 11.5, broad([58, 92, 44], 0.4)], ['tree2', 400, 9, 9, broad([96, 122, 44], 0.4)],
   ['banana', 260, 4.6, 4.6, banana], ['bush', 220, 3.4, 2.2, bush], ['grass', 200, 1.5, 1.05, grass],
   ['house0', 460, 11, 6.6, house('rgb(224,222,204)', 'rgb(40,92,104)')], ['house1', 460, 9.5, 6.2, house('rgb(124,172,170)', 'rgb(96,48,32)')],
+  ['house2', 460, 11.5, 6.4, house('rgb(226,178,82)', 'rgb(44,84,60)')], ['house3', 460, 10.5, 6.2, house('rgb(172,82,66)', 'rgb(236,232,216)')], ['church', 330, 9, 10.5, church],
+  ['bird0', 80, 1.5, 1.5, flier(1)], ['bird1', 80, 1.5, 1.5, flier(0.25)], ['bird2', 80, 1.5, 1.5, flier(-0.6)],
   ['temple', 230, 5, 9, temple], ['mast', 210, 3, 8.6, mast],
   ['walker0', 150, 1.5, 2.05, person('rgb(178,40,58)', 'rgb(224,172,60)', 'rgb(26,28,32)')], ['walker1', 150, 1.5, 2.05, person('rgb(38,106,116)', 'rgb(214,92,48)', 'rgb(196,58,42)')],
   ['egret', 70, 0.7, 0.95, egret], ['buffalo', 200, 2.9, 1.7, buffalo], ['boat', 260, 7, 2.6, boat],
@@ -250,16 +269,19 @@ export function buildAtlas(): Atlas {
   const S = 2048, canvas = document.createElement('canvas'); canvas.width = canvas.height = S;
   const c = canvas.getContext('2d')!;
   const sprites: Record<string, Sprite> = {};
-  const items = DEFS.map((d, i) => ({ d, i, w: d[1], h: Math.round((d[1] * d[3]) / d[2]) })).sort((a, b) => b.h - a.h);
   // Two station boards are repainted as the journey moves on.
-  items.push({ d: ['board0', 620, 4.6, 2.75, () => {}], i: 90, w: 620, h: 371 }, { d: ['board1', 620, 4.6, 2.75, () => {}], i: 91, w: 620, h: 371 });
-  let x = 4, y = 4, row = 0;
-  for (const { d, i, w, h } of items) {
-    if (x + w + 8 > S) { x = 4; y += row + 10; row = 0; }
+  const defs: typeof DEFS = [...DEFS, ['board0', 620, 4.6, 2.75, () => {}], ['board1', 620, 4.6, 2.75, () => {}]];
+  // Shelves, tallest first, at the largest scale that fits the sheet.
+  const pack = (k: number) => {
+    let x = 4, y = 4, row = 0;
+    const items = defs.map((d, i) => { const w = Math.round(d[1] * k); return { d, i, w, h: Math.round((w * d[3]) / d[2]), x: 0, y: 0 }; }).sort((a, b) => b.h - a.h);
+    for (const it of items) { if (x + it.w + 8 > S) { x = 4; y += row + 10; row = 0; } it.x = x; it.y = y; x += it.w + 10; row = Math.max(row, it.h); }
+    return y + row <= S ? items : null;
+  };
+  let k = 1, items = pack(k); while (!items) items = pack((k -= 0.02));
+  for (const { d, i, w, h, x, y } of items) {
     c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, w, h); c.clip(); d[4](c, w, h, rng(i * 977 + 5)); c.restore();
     sprites[d[0]] = { uv: [x / S, y / S, w / S, h / S], w: d[2], h: d[3] };
-    x += w + 10; row = Math.max(row, h);
   }
-  if (y + row > S) throw new Error('Atlas overflow');
   return { canvas, sprites };
 }

@@ -1,4 +1,5 @@
 import type { TrainSpeed } from '../types';
+import { LEGS, Leg } from './stations';
 
 /** Metres. The line runs along x; z is distance out from the window. */
 export interface Span {
@@ -6,9 +7,6 @@ export interface Span {
   to: number;
 }
 
-export const CYCLE = 2200;
-const RIVER: Span = { from: 480, to: 760 };
-const TUNNEL: Span = { from: 1420, to: 1620 };
 export const ACCEL = 1.3;
 export const BRAKE = 1.1;
 
@@ -35,16 +33,19 @@ export class Line {
   v = 0;
   /** Where the last departure was from; features are laid out from here. */
   origin = 0;
+  leg: Leg;
   stations: { x: number; index: number }[];
   private clearFrom = Infinity;
   private target: number | null = null;
 
   constructor(stationIndex: number) {
     this.stations = [{ x: 0, index: stationIndex }];
+    this.leg = LEGS[stationIndex];
   }
 
   depart() {
     this.origin = this.x;
+    this.leg = LEGS[this.stations[this.stations.length - 1].index];
     this.clearFrom = Infinity;
     this.target = null;
   }
@@ -112,7 +113,8 @@ export class Line {
 
   /** The first river or tunnel overlapping [from, to], if any. */
   feature(kind: 'river' | 'tunnel', from: number, to: number): Span | null {
-    const f = kind === 'river' ? RIVER : TUNNEL;
+    const f = kind === 'river' ? this.leg.river : this.leg.tunnel, CYCLE = this.leg.cycle;
+    if (!f) return null;
     const k0 = Math.max(0, Math.floor((from - this.origin - f.to) / CYCLE));
     for (let k = k0; k <= k0 + 1; k++) {
       const a = this.origin + k * CYCLE + f.from;
@@ -127,6 +129,20 @@ export class Line {
     const t = this.feature('tunnel', this.x - 20, this.x + 20);
     if (!t) return 0;
     return Math.max(0, Math.min(1, Math.min(this.x - t.from, t.to - this.x) / 14 + 0.5));
+  }
+
+  /** Height of the eye above the fields: the line runs on banks and, once, a tall viaduct. */
+  eye(): number {
+    const smooth = (t: number) => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c); };
+    let rise = 0;
+    const i = Math.floor(this.x / 240), f = this.x / 240 - i;
+    rise = 2.6 * (hash(i) + (hash(i + 1) - hash(i)) * smooth(f));
+    for (const s of this.stations) rise *= smooth((Math.abs(this.x - s.x) - 80) / 160);
+    const t = this.feature('tunnel', this.x - 260, this.x + 260);
+    if (t) rise *= smooth((Math.max(t.from - this.x, this.x - t.to) - 90) / 150);
+    const r = this.leg.high ? this.feature('river', this.x - 480, this.x + 480) : null;
+    if (r) { const h = smooth((this.x - r.from + 380) / 240) * smooth((r.to + 380 - this.x) / 240); rise += h * 15; }
+    return 3.1 + rise;
   }
 
   onBridge(): boolean {

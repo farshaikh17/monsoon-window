@@ -1,3 +1,4 @@
+import { deserializePreset } from '../src/preset';
 import { describe, it, expect } from 'vitest';
 import worker from '../worker/index';
 
@@ -78,5 +79,13 @@ describe('Cloudflare Worker & Cloud MCP Endpoint', () => {
     };
     expect(resJson.result.contents[0].mimeType).toBe('text/html;profile=mcp-app');
     expect(resJson.result.contents[0].text).toContain('Monsoon Window');
+  });
+});
+
+describe('Rain, dawn and radio in the connector', () => {
+  it('puts them in the link, and leaves them out when not asked for', async () => {
+    const call = async (args: Record<string, unknown>) => { const res = await worker.fetch(new Request('https://x.test/mcp', { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'create_monsoon_preset', arguments: args } }) }), { ASSETS: { fetch: async () => new Response('') } }); return JSON.parse(((await res.json()) as { result: { content: { text: string }[] } }).result.content[0].text).hash as string; };
+    const h = await call({ time: 'dawn', rain: 'downpour', radio: true }); expect(deserializePreset(h)).toMatchObject({ time: 'dawn', rain: 'downpour', radio: true });
+    expect(await call({ rain: 'hail' })).not.toMatch(/&[pr]=/);
   });
 });

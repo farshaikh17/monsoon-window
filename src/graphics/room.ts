@@ -2,17 +2,17 @@
 export interface Rect { x: number; y: number; w: number; h: number; }
 export interface Layout {
   w: number; h: number; portrait: boolean; dock: number;
-  win: Rect; lamp: Rect; chain: Rect; chai: Rect; bulb: { x: number; y: number };
+  win: Rect; lamp: Rect; chain: Rect; chai: Rect; radio: Rect; diary: Rect; bag: Rect | null; curtain: Rect; bulb: { x: number; y: number };
 }
 
 export function layoutRoom(w: number, h: number): Layout {
   const portrait = w < h * 0.95;
   const short = h < 560;
-  const dock = portrait ? Math.min(292, h * 0.38) : short ? 118 : w < 1180 ? 196 : 172;
+  const dock = portrait ? Math.min(344, h * 0.44) : short ? 118 : w < 1180 ? 196 : 186;
   const ledge = short ? 22 : 40;
   const topGap = portrait ? Math.max(104, h * 0.15) : Math.max(18, h * 0.05);
   const wh = h - dock - ledge - topGap;
-  const ww = portrait ? w * 0.88 : Math.min(w * 0.7, wh * 1.75);
+  const ww = portrait ? w * 0.88 : Math.min(w * 0.76, wh * 1.95);
   const win = { x: (w - ww) / 2, y: topGap, w: ww, h: wh };
   const side = win.x;
   const lw = portrait ? 74 : Math.max(58, Math.min(130, side * 0.56));
@@ -21,7 +21,13 @@ export function layoutRoom(w: number, h: number): Layout {
   const chain = portrait ? { x: win.x + ww - cw - 4, y: 12, w: cw, h: cw * 0.72 } : { x: w - side * 0.5 - cw / 2, y: win.y + wh * 0.14, w: cw, h: cw * 0.72 };
   const ch = Math.min(96, wh * 0.19);
   const chai = { x: win.x + ww * (portrait ? 0.76 : 0.8), y: win.y + wh + ledge * 0.42 - ch, w: ch * 0.7, h: ch };
-  return { w, h, portrait, dock, win, lamp, chain, chai, bulb: { x: lamp.x + lamp.w * 0.5, y: lamp.y + lamp.h * 0.62 } };
+  const foot = win.y + wh + ledge * 0.42;
+  const rh = ch * (portrait ? 0.9 : 1.08), radio = { x: win.x + ww * (portrait ? 0.13 : 0.15), y: foot - rh, w: rh * 1.26, h: rh };
+  const dh = ch * 1.0, diary = { x: radio.x + radio.w + (portrait ? 6 : 18), y: foot - dh, w: dh * 0.74, h: dh };
+  const b = Math.min(1.25, side / 170), bag = !portrait && side > 120 && wh > 330 ? { x: w - side * 0.5 - 50 * b, y: win.y + wh * 0.47 - 12 * b, w: 104 * b, h: 226 * b } : null;
+  const cwid = portrait ? ww * 0.17 : Math.min(ww * 0.15, wh * 0.26);
+  const curtain = { x: win.x - 14, y: win.y - Math.max(16, wh * 0.036) * 0.7, w: cwid, h: wh + ledge * 0.55 };
+  return { w, h, portrait, dock, win, lamp, chain, chai, radio, diary, bag, curtain, bulb: { x: lamp.x + lamp.w * 0.5, y: lamp.y + lamp.h * 0.62 } };
 }
 
 function rr(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
@@ -57,6 +63,8 @@ export function paintRoom(c: CanvasRenderingContext2D, L: Layout) {
   const screws: [number, number][] = [];
   for (let i = 0; i < 5; i++) { const t = (i + 0.5) / 5; screws.push([win.x + win.w * t, win.y - f / 2], [win.x - f / 2, win.y + win.h * t], [win.x + win.w + f / 2, win.y + win.h * t]); }
   for (const [x, y] of screws) { c.fillStyle = 'rgb(104,110,106)'; c.beginPath(); c.arc(x, y, 3.6, 0, 7); c.fill(); c.strokeStyle = 'rgb(48,52,50)'; c.lineWidth = 1.2; const a = x * 1.3 + y; c.beginPath(); c.moveTo(x - Math.cos(a) * 3, y - Math.sin(a) * 3); c.lineTo(x + Math.cos(a) * 3, y + Math.sin(a) * 3); c.stroke(); }
+  // Curtain rod across the head of the frame
+  { const y = win.y - f * 0.62, g = c.createLinearGradient(0, y - 5, 0, y + 5); g.addColorStop(0, 'rgb(244,214,142)'); g.addColorStop(0.5, 'rgb(190,142,66)'); g.addColorStop(1, 'rgb(92,60,24)'); c.fillStyle = 'rgba(10,20,16,.3)'; c.fillRect(win.x - f, y + 4, win.w + f * 2, 5); c.fillStyle = g; rr(c, win.x - f - 6, y - 4, win.w + f * 2 + 12, 8, 4); c.fill(); for (const x of [win.x - f - 8, win.x + win.w + f + 8]) { c.beginPath(); c.arc(x, y, 7, 0, 7); c.fill(); } }
   c.fillStyle = 'rgb(24,28,27)'; rr(c, win.x - 6, win.y - 6, win.w + 12, win.h + 12, 15); c.fill(); // rubber gasket
   // Folding table
   const ty = win.y + win.h + f * 0.35, th = h - L.dock - ty, tx = win.x - f * 0.6, tw = win.w + f * 1.2;
@@ -80,18 +88,6 @@ export function paintRoom(c: CanvasRenderingContext2D, L: Layout) {
     c.fillStyle = 'rgb(226,228,216)'; rr(c, px - 53 * k, py - 33 * k, 106 * k, 66 * k, 5); c.fill();
     c.fillStyle = 'rgb(24,58,88)'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${40 * k}px Khand`; c.fillText('37', px - 22 * k, py + 3 * k);
     c.font = `600 ${15 * k}px Khand`; c.fillText('खिड़की', px + 24 * k, py - 9 * k); c.fillText('Window', px + 24 * k, py + 11 * k);
-    // Coat hook and a cloth bag
-    const bx = w - win.x * 0.5, by = win.y + win.h * 0.47, b = Math.min(1.25, win.x / 170);
-    c.save(); c.translate(bx, by); c.scale(b, b);
-    c.fillStyle = 'rgba(10,20,16,.28)'; c.beginPath(); c.moveTo(-30, 82); c.quadraticCurveTo(-34, 190, -26, 206); c.lineTo(48, 206); c.quadraticCurveTo(52, 150, 42, 82); c.fill();
-    c.strokeStyle = 'rgb(150,52,40)'; c.lineWidth = 6; c.beginPath(); c.moveTo(-28, 86); c.quadraticCurveTo(-8, 30, 0, 6); c.quadraticCurveTo(8, 30, 32, 86); c.stroke();
-    const bg = c.createLinearGradient(-38, 0, 42, 0); bg.addColorStop(0, 'rgb(206,94,54)'); bg.addColorStop(0.5, 'rgb(184,66,46)'); bg.addColorStop(1, 'rgb(128,42,36)');
-    c.fillStyle = bg; c.beginPath(); c.moveTo(-32, 80); c.quadraticCurveTo(-42, 160, -34, 198); c.quadraticCurveTo(4, 208, 40, 198); c.quadraticCurveTo(46, 150, 36, 80); c.quadraticCurveTo(2, 92, -32, 80); c.fill();
-    c.fillStyle = 'rgb(236,186,74)'; c.fillRect(-37, 122, 77, 3); c.fillRect(-37, 158, 77, 3);
-    for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(-34 + i * 12.6, 154); c.lineTo(-28 + i * 12.6, 130); c.lineTo(-22 + i * 12.6, 154); c.fill(); }
-    for (let i = 0; i < 12; i++) { c.fillRect(-32 + i * 6.2, 199, 2, 9); }
-    c.fillStyle = 'rgb(212,216,208)'; c.beginPath(); c.arc(0, 0, 9, 0, 7); c.fill(); c.fillStyle = 'rgb(96,102,98)'; c.beginPath(); c.arc(0, 1, 4.6, 0, 7); c.fill();
-    c.restore();
   }
 }
 
@@ -117,6 +113,53 @@ export function paintProps(): HTMLCanvasElement {
   c.fillStyle = 'rgba(10,20,16,.3)'; c.beginPath(); c.roundRect(103, 84, 148, 32, 16); c.fill();
   g = c.createRadialGradient(150, 88, 2, 173, 94, 90); g.addColorStop(0, 'rgb(255,138,112)'); g.addColorStop(0.25, 'rgb(216,38,30)'); g.addColorStop(1, 'rgb(122,12,12)');
   c.fillStyle = g; c.beginPath(); c.roundRect(98, 78, 150, 30, 15); c.fill(); c.restore();
+  // Cloth bag on its hook
+  c.save(); c.translate(670, 280); let bg0: CanvasGradient;
+    c.strokeStyle = 'rgb(150,52,40)'; c.lineWidth = 6; c.beginPath(); c.moveTo(-28, 86); c.quadraticCurveTo(-8, 30, 0, 6); c.quadraticCurveTo(8, 30, 32, 86); c.stroke();
+    bg0 = c.createLinearGradient(-38, 0, 42, 0); bg0.addColorStop(0, 'rgb(206,94,54)'); bg0.addColorStop(0.5, 'rgb(184,66,46)'); bg0.addColorStop(1, 'rgb(128,42,36)');
+    c.fillStyle = bg0; c.beginPath(); c.moveTo(-32, 80); c.quadraticCurveTo(-42, 160, -34, 198); c.quadraticCurveTo(4, 208, 40, 198); c.quadraticCurveTo(46, 150, 36, 80); c.quadraticCurveTo(2, 92, -32, 80); c.fill();
+    c.fillStyle = 'rgb(236,186,74)'; c.fillRect(-37, 122, 77, 3); c.fillRect(-37, 158, 77, 3);
+    for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(-34 + i * 12.6, 154); c.lineTo(-28 + i * 12.6, 130); c.lineTo(-22 + i * 12.6, 154); c.fill(); }
+    for (let i = 0; i < 12; i++) { c.fillRect(-32 + i * 6.2, 199, 2, 9); }
+    c.fillStyle = 'rgb(212,216,208)'; c.beginPath(); c.arc(0, 0, 9, 0, 7); c.fill(); c.fillStyle = 'rgb(96,102,98)'; c.beginPath(); c.arc(0, 1, 4.6, 0, 7); c.fill();
+  c.restore();
+  // Transistor radio
+  c.save(); c.translate(4, 272);
+  c.fillStyle = 'rgba(20,8,2,.42)'; c.beginPath(); c.ellipse(150, 226, 138, 8, 0, 0, 7); c.fill();
+  c.strokeStyle = 'rgb(196,198,190)'; c.lineWidth = 4; c.beginPath(); c.moveTo(248, 62); c.lineTo(286, 2); c.stroke();
+  c.strokeStyle = 'rgb(92,56,36)'; c.lineWidth = 9; c.beginPath(); c.moveTo(40, 60); c.quadraticCurveTo(150, 14, 236, 60); c.stroke();
+  g = c.createLinearGradient(0, 56, 0, 226); g.addColorStop(0, 'rgb(214,84,52)'); g.addColorStop(0.1, 'rgb(186,58,38)'); g.addColorStop(1, 'rgb(116,30,24)'); c.fillStyle = g; c.beginPath(); c.roundRect(12, 54, 276, 172, 16); c.fill();
+  c.fillStyle = 'rgb(232,222,196)'; c.beginPath(); c.roundRect(24, 68, 252, 144, 9); c.fill();
+  c.fillStyle = 'rgb(64,42,32)'; c.beginPath(); c.roundRect(34, 80, 130, 120, 7); c.fill(); c.fillStyle = 'rgb(176,140,84)'; for (let i = 0; i < 13; i++) for (let j = 0; j < 12; j++) { c.beginPath(); c.arc(43 + i * 9.4, 89 + j * 9.4, 2.7, 0, 7); c.fill(); }
+  c.fillStyle = 'rgb(44,36,30)'; c.beginPath(); c.roundRect(176, 80, 90, 46, 5); c.fill(); c.fillStyle = 'rgb(246,206,120)'; c.beginPath(); c.roundRect(181, 85, 80, 36, 3); c.fill();
+  c.fillStyle = 'rgb(66,40,24)'; for (let i = 0; i < 12; i++) c.fillRect(186 + i * 6.3, 92, 1.4, i % 3 ? 7 : 13); c.fillStyle = 'rgb(196,40,30)'; c.fillRect(222, 88, 2.6, 30); c.font = '700 14px Khand'; c.fillStyle = 'rgb(66,40,24)'; c.textAlign = 'center'; c.fillText('MW', 204, 112);
+  for (const x of [198, 244]) { g = c.createRadialGradient(x - 5, 158, 2, x, 164, 20); g.addColorStop(0, 'rgb(250,248,236)'); g.addColorStop(0.6, 'rgb(170,168,156)'); g.addColorStop(1, 'rgb(86,82,74)'); c.fillStyle = g; c.beginPath(); c.arc(x, 164, 18, 0, 7); c.fill(); c.strokeStyle = 'rgb(66,60,52)'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x, 164); c.lineTo(x + 9, 153); c.stroke(); }
+  c.restore();
+  // Diary, a ticket showing for a bookmark
+  c.save(); c.translate(330, 286);
+  c.fillStyle = 'rgba(20,8,2,.42)'; c.beginPath(); c.ellipse(84, 214, 80, 7, 0, 0, 7); c.fill();
+  c.fillStyle = 'rgb(236,206,140)'; c.save(); c.rotate(0.05); c.fillRect(92, -4, 34, 44); c.fillStyle = 'rgb(178,44,36)'; c.fillRect(92, 6, 34, 7); c.restore();
+  c.fillStyle = 'rgb(236,230,210)'; c.beginPath(); c.roundRect(20, 18, 130, 196, 5); c.fill();
+  g = c.createLinearGradient(8, 0, 146, 0); g.addColorStop(0, 'rgb(20,50,60)'); g.addColorStop(0.12, 'rgb(38,92,104)'); g.addColorStop(0.16, 'rgb(24,64,76)'); g.addColorStop(0.3, 'rgb(40,96,108)'); g.addColorStop(1, 'rgb(28,72,84)'); c.fillStyle = g; c.beginPath(); c.roundRect(8, 14, 136, 200, 7); c.fill();
+  c.strokeStyle = 'rgb(226,180,84)'; c.lineWidth = 2.5; c.beginPath(); c.roundRect(38, 28, 94, 172, 4); c.stroke(); c.fillStyle = 'rgb(236,192,96)'; c.font = '700 25px Khand'; c.textAlign = 'center'; c.fillText('Tickets', 85, 82); c.lineWidth = 3; c.beginPath(); c.moveTo(60, 160); c.lineTo(75, 112); c.moveTo(110, 160); c.lineTo(95, 112); c.moveTo(64, 148); c.lineTo(106, 148); c.moveTo(68, 134); c.lineTo(102, 134); c.moveTo(73, 120); c.lineTo(97, 120); c.stroke();
+  c.restore();
+  return cv;
+}
+
+/** A madder-red block-printed curtain, caught back with a band. */
+export function paintCurtain(): HTMLCanvasElement {
+  const cv = document.createElement('canvas'); cv.width = 384; cv.height = 1024; const c = cv.getContext('2d')!, W = 384, H = 1024, tie = 0.6;
+  const edge = (t: number) => t < tie ? 0.93 - 0.5 * Math.pow(t / tie, 2.1) : 0.43 + 0.3 * Math.pow((t - tie) / (1 - tie), 0.6);
+  for (let y = 0; y < H; y++) {
+    const t = y / H, w = edge(t) * W;
+    for (let x = 0; x < w; x += 2) {
+      const u = x / w, fold = Math.sin(u * 34 + Math.sin(t * 5) * 0.5) * 0.5 + 0.5, soft = Math.sin(u * 13 + 1) * 0.5 + 0.5, k = (0.36 + 0.5 * fold + 0.24 * soft) * (1 - 0.35 * Math.exp(-Math.pow((t - tie) * 14, 2)));
+      const v = t * 34 + Math.sin(u * 34) * 0.15, cu = u * 11, row = Math.floor(v), fx = ((cu + (row % 2) * 0.5) % 1) - 0.5, fy = (v % 1) - 0.5, d = Math.hypot(fx, fy * 1.1), motif = d < 0.2 && d > 0.11 || d < 0.055, hem = u > 0.93 || t > 0.965;
+      const col = hem ? [214, 160, 68] : motif ? [226, 178, 104] : [168, 44, 38];
+      c.fillStyle = `rgb(${col[0] * k * 1.1},${col[1] * k * 1.05},${col[2] * k})`; c.fillRect(x, y, 2, 1);
+    }
+  }
+  const by = H * tie, bw = edge(tie) * W + 8; const g = c.createLinearGradient(0, by - 16, 0, by + 18); g.addColorStop(0, 'rgb(246,202,110)'); g.addColorStop(1, 'rgb(140,88,30)'); c.fillStyle = g; c.beginPath(); c.roundRect(-10, by - 17, bw + 6, 34, 12); c.fill();
   return cv;
 }
 

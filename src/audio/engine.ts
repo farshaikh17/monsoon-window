@@ -1,14 +1,15 @@
 import type { CompartmentState } from '../types';
 import type { Line } from '../journey/world';
 import { calculateLampHumGain, calculateWindowFilterCutoff, jointInterval } from './mapping';
+import { Radio } from './radio';
 import { createBrownNoiseBuffer, createPatterBuffer, createPinkNoiseBuffer, createTunnelImpulse, LOOP_FADE } from './noise';
 
 export class AudioEngine {
   private ctx: AudioContext | null = null;
   private master!: GainNode; private outside!: GainNode; private inside!: GainNode; private muffle!: BiquadFilterNode; private tunnelSend!: GainNode;
-  private rain!: GainNode; private patter!: GainNode; private rumble!: GainNode; private roar!: GainNode; private hum!: GainNode;
+  private rain!: GainNode; private patter!: GainNode; private rumble!: GainNode; private roar!: GainNode; private hum!: GainNode; private trainIn!: GainNode; private trainOut!: GainNode; private radio!: Radio;
   private brown!: AudioBuffer; private pink!: AudioBuffer;
-  private nextJoint = 0; private nextFrog = 0; private state: CompartmentState | null = null;
+  private nextJoint = 0; private nextFrog = 0; private nextBird = 0; private nextCricket = 0; private state: CompartmentState | null = null;
 
   constructor(private line: Line) {}
 
@@ -18,11 +19,15 @@ export class AudioEngine {
       const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       const ctx = new Ctor(); void ctx.resume();
       const gain = (v: number, to: AudioNode) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
-      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3; comp.connect(ctx.destination);
+      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3; 
+      // Whatever the sliders say, the peaks round off below full scale instead of breaking up.
+      const half = ctx.createGain(), soft = ctx.createWaveShaper(), curve = new Float32Array(2049); for (let i = 0; i < 2049; i++) curve[i] = 0.96 * Math.tanh((i / 1024 - 1) * 2);
+      half.gain.value = 0.5; soft.curve = curve; soft.oversample = '2x'; comp.connect(half); half.connect(soft); soft.connect(ctx.destination);
       this.master = gain(0, comp);
       this.inside = gain(1, this.master);
       this.muffle = ctx.createBiquadFilter(); this.muffle.type = 'lowpass'; this.muffle.frequency.value = 650; this.muffle.connect(this.master);
       this.outside = gain(1, this.muffle);
+      this.trainIn = gain(1, this.inside); this.trainOut = gain(1, this.outside);
       const verb = ctx.createConvolver(); verb.buffer = createTunnelImpulse(ctx); verb.connect(this.muffle);
       this.tunnelSend = gain(0, verb);
       this.pink = createPinkNoiseBuffer(ctx); this.brown = createBrownNoiseBuffer(ctx);
@@ -30,10 +35,11 @@ export class AudioEngine {
       const filter = (type: BiquadFilterType, f: number, to: AudioNode, q = 0.7) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; n.connect(to); return n; };
       this.rain = gain(0.5, this.outside); loop(this.pink).connect(filter('highpass', 320, this.rain));
       this.patter = gain(0.4, this.inside); loop(createPatterBuffer(ctx)).connect(filter('lowpass', 3400, this.patter));
-      this.rumble = gain(0, this.inside); loop(this.brown, 0.8).connect(filter('lowpass', 170, this.rumble));
-      this.roar = gain(0, this.outside); loop(this.pink, 0.55).connect(filter('bandpass', 420, this.roar, 0.5)); this.roar.connect(this.tunnelSend);
+      this.rumble = gain(0, this.trainIn); loop(this.brown, 0.8).connect(filter('lowpass', 170, this.rumble));
+      this.roar = gain(0, this.trainOut); loop(this.pink, 0.55).connect(filter('bandpass', 420, this.roar, 0.5)); this.roar.connect(this.tunnelSend);
       this.hum = gain(0, this.inside);
       for (const [f, a] of [[100, 1], [200, 0.35], [300, 0.15]]) { const o = ctx.createOscillator(); o.frequency.value = f; o.connect(gain(a, this.hum)); o.start(); }
+      this.radio = new Radio(ctx, this.master, this.pink, createTunnelImpulse(ctx, 1.6));
       this.ctx = ctx; this.nextJoint = ctx.currentTime + 0.4; this.nextFrog = ctx.currentTime + 2;
       window.setInterval(() => this.tick(), 60);
       return true;
@@ -43,7 +49,8 @@ export class AudioEngine {
   updateState(state: CompartmentState) {
     this.state = state; if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    this.master.gain.setTargetAtTime(state.muted ? 0 : state.volume * state.volume * 1.5, t, 0.08);
+    this.master.gain.setTargetAtTime(state.muted ? 0 : Math.pow(state.volume, 1.5) * 1.25, t, 0.08);
+    this.radio.setOn(state.radio, state.mix.music * 1.15);
     this.hum.gain.setTargetAtTime(calculateLampHumGain(state.lamp), t, 0.08);
   }
 
@@ -53,8 +60,10 @@ export class AudioEngine {
     const t = c.currentTime, v = this.line.v, k = Math.min(1, v / 25), dark = this.line.tunnelDepth(), open = s.window === 'closed' ? 0 : s.window === 'half' ? 0.55 : 1;
     const to = (p: AudioParam, x: number, tc = 0.25) => p.setTargetAtTime(x, t, tc);
     to(this.muffle.frequency, calculateWindowFilterCutoff(s.window) * (dark > 0.5 ? 0.75 : 1), 0.16);
-    to(this.rain.gain, (0.42 + open * 0.3) * (1 - dark * 0.93));
-    to(this.patter.gain, (0.55 - open * 0.15) * (1 - dark));
+    const wet = (s.mix.rain / 0.8) * (s.rain === 'easing' ? 0.42 : s.rain === 'steady' ? 1 : 1.55), going = s.mix.train / 0.7;
+    to(this.rain.gain, (0.42 + open * 0.3) * (1 - dark * 0.93) * wet, 0.6);
+    to(this.patter.gain, (0.55 - open * 0.15) * (1 - dark) * wet, 0.6);
+    to(this.trainIn.gain, going); to(this.trainOut.gain, going);
     to(this.rumble.gain, k * 1.15 * (1 + dark * 0.5));
     to(this.roar.gain, k * (0.16 + open * 0.2) + dark * k * 0.7);
     to(this.tunnelSend.gain, dark * 0.9);
@@ -68,6 +77,9 @@ export class AudioEngine {
       this.joint(this.nextJoint + bogie, level * 0.5); this.joint(this.nextJoint + bogie + axle, level * 0.42);
       this.nextJoint += gap;
     }
+    this.radio.schedule(t, document.hidden ? 2.6 : 0.4, s.time);
+    if (s.time === 'dawn' || (s.time === 'day' && s.rain === 'easing')) { if (t > this.nextBird && dark < 0.1) { if (v < 9) this.koel(t + 0.1); this.nextBird = t + 9 + Math.random() * 16; } }
+    if (s.time === 'night' && v < 7 && s.rain !== 'downpour' && t > this.nextCricket) { this.cricket(t + 0.05); this.nextCricket = t + 0.55 + Math.random() * 0.5; }
     if (v < 1.5 && s.time !== 'day' && t > this.nextFrog) { this.frog(t + 0.05); this.nextFrog = t + 0.35 + Math.random() * 1.7; }
   }
 
@@ -82,14 +94,28 @@ export class AudioEngine {
   }
 
   private joint(at: number, level: number) {
-    const thump = this.env(at, 0.5 * level, 0.004, 0.12, this.inside); this.tone(at, 0.13, 92 + Math.random() * 8, 'sine', thump, 48);
-    this.burst(at, 0.09, this.pink, 'bandpass', 620 + Math.random() * 90, 2.2, this.env(at, 0.85 * level, 0.002, 0.065, this.inside));
-    const ring = this.env(at, 0.5 * level, 0.001, 0.05, this.outside); this.burst(at, 0.07, this.pink, 'bandpass', 2300, 3, ring); ring.connect(this.tunnelSend);
+    const thump = this.env(at, 0.5 * level, 0.004, 0.12, this.trainIn); this.tone(at, 0.13, 92 + Math.random() * 8, 'sine', thump, 48);
+    this.burst(at, 0.09, this.pink, 'bandpass', 620 + Math.random() * 90, 2.2, this.env(at, 0.85 * level, 0.002, 0.065, this.trainIn));
+    const ring = this.env(at, 0.5 * level, 0.001, 0.05, this.trainOut); this.burst(at, 0.07, this.pink, 'bandpass', 2300, 3, ring); ring.connect(this.tunnelSend);
   }
   private frog(at: number) {
     const f = 520 + Math.random() * 900, n = 2 + Math.floor(Math.random() * 4), pan = this.ctx!.createStereoPanner(); pan.pan.value = Math.random() * 1.6 - 0.8; pan.connect(this.outside);
     for (let i = 0; i < n; i++) this.tone(at + i * 0.085, 0.05, f, 'triangle', this.env(at + i * 0.085, 0.045, 0.008, 0.045, pan), f * 1.16);
   }
+
+  /** The koel, whose rising call belongs to the first rains. */
+  private koel(at: number) {
+    const pan = this.ctx!.createStereoPanner(); pan.pan.value = Math.random() * 1.4 - 0.7; pan.connect(this.outside); const n = 3 + Math.floor(Math.random() * 4);
+    for (let i = 0; i < n; i++) { const w = at + i * 1.05, f = 780 * Math.pow(1.045, i), l = 0.05 + i * 0.008; this.tone(w, 0.16, f, 'sine', this.env(w, l * 0.7, 0.03, 0.13, pan), f * 1.08); this.tone(w + 0.2, 0.42, f * 1.12, 'sine', this.env(w + 0.2, l, 0.08, 0.36, pan), f * 1.55); }
+  }
+  private cricket(at: number) {
+    const pan = this.ctx!.createStereoPanner(); pan.pan.value = Math.random() < 0.5 ? -0.6 : 0.5; pan.connect(this.outside); const f = 4100 + Math.random() * 260;
+    for (let i = 0; i < 3; i++) this.tone(at + i * 0.055, 0.035, f, 'sine', this.env(at + i * 0.055, 0.02, 0.008, 0.028, pan));
+  }
+  /** The conductor's punch, and the station master's stamp. */
+  punch() { this.tap(2700, 0.5); this.tap(1500, 0.4, 0.07); }
+  stamp() { if (!this.ctx) return; const t = this.ctx.currentTime; this.tone(t, 0.16, 130, 'sine', this.env(t, 0.7, 0.003, 0.15, this.inside), 55); this.tap(700, 0.4); }
+  knob() { this.tap(1300, 0.22); }
 
   thunder(delay: number) {
     const c = this.ctx; if (!c) return; const at = c.currentTime + delay, near = Math.max(0.35, 1.25 - delay * 0.22);
