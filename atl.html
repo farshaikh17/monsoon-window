@@ -1,0 +1,2 @@
+<body style="margin:0;background:#9db3a8"><script type=module>
+await document.fonts.ready; const {buildAtlas}=await import('/src/graphics/atlas.ts'); const t=performance.now(); const a=buildAtlas(4096); window.ms=performance.now()-t; window.a=a; document.body.append(a.canvas); a.canvas.style.width='2000px'; window.ok=1</script>
