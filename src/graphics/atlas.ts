@@ -1,5 +1,8 @@
 import { species } from './flora';
-import { FOLK, volume } from './folk';
+import { trainOf } from '../journey/trains';
+import { ROUTES } from '../journey/stations';
+import { coach, FOLK, volume } from './folk';
+import { HEART as M } from './heart';
 import { DESERT as D, VALE as V, northern } from './north';
 import { gopuram, pole, span, vallam, villa, washing } from './built';
 
@@ -182,7 +185,7 @@ export function paintBoard(c: Ctx, w: number, h: number, local: string, name: st
   const g = c.createLinearGradient(0, 0, w * 0.4, bh); g.addColorStop(0, 'rgb(255,206,28)'); g.addColorStop(1, 'rgb(238,176,16)');
   c.fillStyle = g; c.fillRect(w * 0.012, h * 0.02, w * 0.976, bh - h * 0.04);
   c.fillStyle = 'rgb(22,18,14)'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  const fit = (t: string, size: number, y: number) => { c.font = `700 ${size}px Khand, Catamaran, "Noto Nastaliq Urdu"`; const m = c.measureText(t).width; if (m > w * 0.88) c.font = `700 ${(size * w * 0.88) / m}px Khand, Catamaran, "Noto Nastaliq Urdu"`; c.fillText(t, w / 2, y); };
+  const fit = (t: string, size: number, y: number) => { c.font = `700 ${size}px Khand, Catamaran, "Hind Siliguri", "Noto Nastaliq Urdu"`; const m = c.measureText(t).width; if (m > w * 0.88) c.font = `700 ${(size * w * 0.88) / m}px Khand, Catamaran, "Hind Siliguri", "Noto Nastaliq Urdu"`; c.fillText(t, w / 2, y); };
   const urdu = /[\u0600-\u06ff]/.test(local); fit(local, h * (urdu ? 0.2 : 0.35), h * (urdu ? 0.2 : 0.225));
   fit(name.toUpperCase(), h * 0.27, h * 0.505);
   for (let i = 0; i < 26; i++) { const x = ((i * 73) % 97) / 97; c.fillStyle = `rgba(96,50,20,${0.05 + ((i * 31) % 10) / 90})`; c.fillRect(x * w, h * 0.02, 2, bh * (0.1 + ((i * 17) % 13) / 18)); }
@@ -192,28 +195,32 @@ const soft = (p: Painter): Painter => (c, w, h, r) => { p(c, w, h, r); volume(c,
 const ROOF: number[] = [186, 84, 50], SLATE: number[] = [150, 62, 46];
 /** The sheet, for foliage drawn at `px` sheet pixels to the design pixel. */
 type Entry = [name: string, px: number, wide: number, tall: number, paint: Painter, routes?: string[]];
-const K = 'konkan', N = 'nilgiri', B = 'pamban', T = 'desert', S = 'kashmir', SOUTH = [K, N, B];
-function sheet(px: number): Entry[] {
-  const t = species(px), f = FOLK, u = northern(px);
+const K = 'konkan', N = 'nilgiri', B = 'pamban', T = 'desert', S = 'kashmir', R = 'rajdhani', G = 'ganga', H = 'darjeeling', Q = 'deccan', SOUTH = [K, N, B, H, Q], PLAIN = [R, G], TOWN = [R, G, Q], ALL = [...SOUTH, ...PLAIN];
+function sheet(px: number, route: string): Entry[] {
+  const line = trainOf(ROUTES.find((q) => q.id === route)!.train), t = species(px), f = FOLK, u = northern(px);
   return [
     // name, texture px wide, metres wide, metres tall, painter
-    ['palm0', 460, 9, 13, palm(0.7), [K, B]], ['palm1', 460, 9, 14.5, palm(-0.9), [K]], ['palm2', 420, 8, 11, palm(0.15), [K, N, B]],
-    ['mango', 860, 14, 12, t.mango, [K, N]], ['rain', 960, 19, 13, t.rain, SOUTH], ['young', 560, 8, 8, t.young, SOUTH], ['neem', 720, 12, 12, t.neem, [K, N, B, T]], ['gulmohar', 780, 13, 9.5, t.gulmohar, [K]],
-    ['oak', 430, 7, 12, t.oak, [N]], ['euca', 260, 6, 19, t.euca, [N]], ['casuarina', 260, 5, 12, t.casuarina, [B]], ['bamboo', 460, 8, 9, t.bamboo, [K, N]], ['palmyra', 300, 6, 13, t.palmyra, [B]], ['areca', 340, 6, 11, t.areca, [N]], ['heliconia', 260, 2.4, 2.1, t.heliconia, [K, N]],
-    ['banana', 300, 4.6, 4.6, banana, SOUTH], ['bush', 420, 3.6, 2.6, t.bush, SOUTH], ['grass', 220, 1.5, 1.05, blades([112, 146, 50]), SOUTH],
+    ['palm0', 460, 9, 13, palm(0.7), [K, B, G, Q]], ['palm1', 460, 9, 14.5, palm(-0.9), [K, Q]], ['palm2', 420, 8, 11, palm(0.15), [K, N, B, ...TOWN]],
+    ['mango', 860, 14, 12, t.mango, [K, N, H, ...TOWN]], ['rain', 960, 19, 13, t.rain, SOUTH], ['young', 560, 8, 8, t.young, ALL], ['neem', 720, 12, 12, t.neem, [K, N, B, T, ...TOWN]], ['gulmohar', 780, 13, 9.5, t.gulmohar, [K, Q]],
+    ['oak', 430, 7, 12, t.oak, [N, H]], ['euca', 260, 6, 19, t.euca, [N, H]], ['casuarina', 260, 5, 12, t.casuarina, [B]], ['bamboo', 460, 8, 9, t.bamboo, [K, N, H, Q]], ['palmyra', 300, 6, 13, t.palmyra, [B]], ['areca', 340, 6, 11, t.areca, [N, H, Q]], ['heliconia', 260, 2.4, 2.1, t.heliconia, [K, N, H, Q]],
+    ['banana', 300, 4.6, 4.6, banana, ALL], ['bush', 420, 3.6, 2.6, t.bush, ALL], ['grass', 220, 1.5, 1.05, blades([112, 146, 50]), ALL],
     ['house0', 760, 11.5, 7, villa([226, 222, 202], [34, 92, 108], ROOF), SOUTH], ['house1', 760, 11, 6.9, villa([104, 168, 172], [104, 52, 34], SLATE), SOUTH],
-    ['house2', 760, 12, 7.2, villa([232, 182, 84], [40, 88, 66], ROOF), [K, B]], ['house3', 760, 11.5, 7, villa([206, 112, 96], [240, 234, 214], SLATE), SOUTH], ['church', 360, 9, 10.5, church, [K, N]], ['temple', 280, 5, 9, temple, [K, N]], ['gopuram', 460, 11, 20, gopuram, [B]],
-    ['span', 560, 25, 6.4, span, [B]], ['washing', 300, 4.4, 2.1, washing], ['pole', 60, 1.3, 8, pole], ['mast', 210, 3, 8.6, mast],
+    ['house2', 760, 12, 7.2, villa([232, 182, 84], [40, 88, 66], ROOF), [K, B, Q]], ['house3', 760, 11.5, 7, villa([206, 112, 96], [240, 234, 214], SLATE), SOUTH], ['church', 360, 9, 10.5, church, [K, N, H]], ['temple', 280, 5, 9, temple, [K, N, H, Q]], ['gopuram', 460, 11, 20, gopuram, [B]],
+    ['span', 560, 25, 6.4, span, [B]], ['washing', 300, 4.4, 2.1, washing, [K, N, B, T, S, Q, ...PLAIN]], ['pole', 60, 1.3, 8, pole], ['mast', 210, 3, 8.6, mast],
     ['bird0', 80, 1.5, 1.5, flier(1)], ['bird1', 80, 1.5, 1.5, flier(0.25)], ['bird2', 80, 1.5, 1.5, flier(-0.6)],
-    ['lady0', 250, 1.25, 2.0, f.lady0, SOUTH], ['lady1', 250, 1.25, 2.0, f.lady1, SOUTH], ['lady2', 250, 1.25, 2.0, f.lady2, SOUTH], ['gent0', 250, 1.25, 2.05, f.gent0, SOUTH], ['gent1', 220, 1.1, 1.95, f.gent1, SOUTH],
-    ['seller', 300, 1.25, 1.85, f.seller], ['porter', 260, 1.15, 2.2, f.porter], ['child0', 110, 0.8, 1.2, f.child0], ['child1', 110, 0.9, 1.25, f.child1], ['planters', 360, 4.6, 1.15, f.planters, [K, N, B, S]],
-    ['scooter', 220, 1.9, 1.75, f.scooter], ['rickshaw', 280, 2.8, 1.85, f.rickshaw], ['bus', 640, 10.5, 3.3, f.bus], ['coach', 1240, 21.5, 3.5, f.coach], ['loco', 860, 16, 3.7, f.loco], ['gate', 300, 5.4, 1.5, f.gate], ['dog', 120, 0.95, 0.55, f.dog], ['cow', 260, 2.4, 1.65, f.cow, [K, N, B, T]],
-    ['egret', 80, 0.7, 0.95, egret, SOUTH], ['buffalo', 260, 2.9, 1.7, soft(buffalo), SOUTH], ['boat', 300, 7, 2.6, soft(boat), SOUTH], ['vallam', 420, 9, 4.6, vallam, SOUTH],
+    ['lady0', 250, 1.25, 2.0, f.lady0, ALL], ['lady1', 250, 1.25, 2.0, f.lady1, ALL], ['lady2', 250, 1.25, 2.0, f.lady2, ALL], ['gent0', 250, 1.25, 2.05, f.gent0, SOUTH], ['gent1', 220, 1.1, 1.95, f.gent1, ALL],
+    ['seller', 300, 1.25, 1.85, f.seller], ['porter', 260, 1.15, 2.2, f.porter], ['child0', 110, 0.8, 1.2, f.child0], ['child1', 110, 0.9, 1.25, f.child1], ['planters', 360, 4.6, 1.15, f.planters, [K, N, B, S, H, Q, ...PLAIN]],
+    ['scooter', 220, 1.9, 1.75, f.scooter], ['rickshaw', 280, 2.8, 1.85, f.rickshaw], ['bus', 640, 10.5, 3.3, f.bus], ['coach', 1240, 21.5, 3.5, coach(line.body, line.band, line.line)], ['loco', 860, 16, 3.7, f.loco], ['gate', 300, 5.4, 1.5, f.gate], ['dog', 120, 0.95, 0.55, f.dog], ['cow', 260, 2.4, 1.65, f.cow, [K, N, B, T, H, ...TOWN]],
+    ['egret', 80, 0.7, 0.95, egret, ALL], ['buffalo', 260, 2.9, 1.7, soft(buffalo), ALL], ['boat', 300, 7, 2.6, soft(boat), ALL], ['vallam', 420, 9, 4.6, vallam, SOUTH],
     ['khejri', 640, 10, 9, u.khejri, [T]], ['bush', 300, 3, 2.1, u.thorn, [T]], ['grass', 220, 1.5, 1.05, blades([176, 154, 92]), [T]], ['hut', 520, 8.5, 5, D.hut, [T]], ['haveli0', 560, 10, 9.5, D.haveli0, [T]], ['haveli1', 560, 10, 9.5, D.haveli1, [T]], ['chhatri', 320, 5, 6.4, D.chhatri, [T]], ['fort', 900, 96, 34, D.fort, [T]],
     ['camel', 420, 3.4, 3, D.camel, [T]], ['buffalo', 380, 5, 1.3, D.goats, [T]], ['lady0', 250, 1.25, 2.15, D.lady0, [T]], ['lady1', 250, 1.25, 2.15, D.lady1, [T]], ['lady2', 250, 1.25, 2.15, D.lady2, [T]], ['gent0', 230, 1.15, 1.95, D.gent0, [T]], ['gent1', 230, 1.15, 1.95, D.gent1, [T]],
     ['chinar', 880, 15, 14, u.chinar, [S]], ['poplar', 250, 4.4, 17, u.poplar, [S]], ['willow', 560, 9, 9, u.willow, [S]], ['apple', 440, 5.4, 4.8, u.apple, [S]], ['deodar', 420, 8, 18, u.deodar, [S]], ['bush', 380, 3.4, 2.4, u.alpine, [S]], ['grass', 220, 1.5, 1.05, blades([112, 138, 62]), [S]],
     ['chalet0', 560, 9.5, 9.5, V.chalet0, [S]], ['chalet1', 560, 9.5, 9.5, V.chalet1, [S]], ['chalet2', 560, 9.5, 9.5, V.chalet2, [S]], ['khanqah', 360, 9, 14, V.khanqah, [S]], ['buffalo', 380, 5, 1.3, V.sheep, [S]], ['cow', 380, 5, 1.3, V.sheep, [S]], ['boat', 420, 9, 3.6, V.shikara, [S]], ['vallam', 760, 24, 6.4, V.houseboat, [S]],
     ['lady0', 230, 1.2, 1.95, V.lady0, [S]], ['lady1', 230, 1.2, 1.95, V.lady1, [S]], ['lady2', 230, 1.2, 1.95, V.lady2, [S]], ['gent0', 230, 1.2, 2, V.gent0, [S]], ['gent1', 230, 1.2, 2, V.gent1, [S]],
+    ['flat0', 540, 9, 8.4, M.flat0, TOWN], ['flat1', 540, 9, 6, M.flat1, TOWN], ['flat2', 540, 9.4, 8.6, M.flat2, TOWN], ['flat3', 540, 9.4, 6.2, M.flat3, TOWN], ['shikhara', 340, 6.5, 12.5, M.shikhara, TOWN],
+    ['block0', 420, 17, 34, M.block0, [R, Q]], ['block1', 400, 15, 26, M.block1, [R, Q]], ['block2', 400, 20, 56, M.block2, [R, Q]], ['gent0', 230, 1.15, 1.95, D.gent2, PLAIN], ['vallam', 300, 7, 2.6, soft(boat), PLAIN],
+    ['tin0', 540, 9.5, 9.5, M.tin0, [H]], ['tin1', 540, 9.5, 9.5, M.tin1, [H]], ['tin2', 540, 9.5, 9.5, M.tin2, [H]], ['gompa', 460, 12, 10, M.gompa, [H]], ['washing', 420, 7, 3, M.flags, [H]], ['deodar', 420, 8, 18, u.deodar, [H]],
+    ['tomb', 760, 78, 38, M.tomb, PLAIN], ['bridge', 1280, 190, 38, M.cantilever, [G]], ['ghats', 1500, 120, 26, M.ghats, [G]], ['terminus', 1200, 104, 38, M.terminus, [Q]],
     ['lamp', 130, 1.5, 4.4, platformLamp], ['bench', 220, 2, 0.85, soft(bench)], ['stall', 620, 3.4, 2.9, stall],
     // Two station boards are repainted as the journey moves on.
     ['board0', 620, 4.6, 2.75, () => {}], ['board1', 620, 4.6, 2.75, () => {}],
@@ -226,7 +233,7 @@ export interface Atlas { canvas: HTMLCanvasElement; sprites: Record<string, Spri
 export function buildAtlas(size: number, route: string): Atlas {
   const S = size, canvas = document.createElement('canvas'); canvas.width = canvas.height = S;
   const c = canvas.getContext('2d')!;
-  const sprites: Record<string, Sprite> = {}, mine = (px: number) => sheet(px).map((d, i) => ({ d, i })).filter(({ d }) => !d[5] || d[5].includes(route)), plan = mine(1);
+  const sprites: Record<string, Sprite> = {}, mine = (px: number) => sheet(px, route).map((d, i) => ({ d, i })).filter(({ d }) => !d[5] || d[5].includes(route)), plan = mine(1);
   // Shelves, tallest first, at the largest scale that fits the sheet.
   const pack = (k: number) => {
     let x = 4, y = 4, row = 0;

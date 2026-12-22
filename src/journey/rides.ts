@@ -1,3 +1,5 @@
+import { isTrain, type TrainId } from './trains';
+
 /** The rides a passenger has finished, kept on their own device. */
 export interface Ride {
   from: number;
@@ -6,6 +8,8 @@ export interface Ride {
   task: string;
   /** Milliseconds since 1970, when the train came in. */
   at: number;
+  /** Which train it was; rides from before there was a choice have none. */
+  train?: TrainId;
 }
 
 const KEY = 'monsoon-window.rides';
@@ -16,7 +20,7 @@ export function parseRides(raw: string | null, stations: number): Ride[] {
     if (!Array.isArray(list)) return [];
     const ok = (n: unknown, max: number) => Number.isInteger(n) && (n as number) >= 0 && (n as number) < max;
     return list.filter((r) => r && ok(r.from, stations) && ok(r.to, stations) && ok(r.minutes, 1000) && typeof r.at === 'number' && Number.isFinite(r.at))
-      .map((r) => ({ from: r.from, to: r.to, minutes: r.minutes, task: typeof r.task === 'string' ? r.task.slice(0, 80) : '', at: r.at }));
+      .map((r) => ({ from: r.from, to: r.to, minutes: r.minutes, task: typeof r.task === 'string' ? r.task.slice(0, 80) : '', at: r.at, ...(isTrain(r.train) ? { train: r.train } : {}) }));
   } catch { return []; }
 }
 export function loadRides(stations: number): Ride[] {

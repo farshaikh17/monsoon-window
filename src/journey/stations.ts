@@ -1,4 +1,5 @@
 import type { RainLevel } from '../types';
+import type { TrainId } from './trains';
 import type { Span } from './world';
 
 export interface Station {
@@ -58,24 +59,65 @@ export const STATIONS: Station[] = [
   { name: 'Pattan', local: 'پٹن', note: 'Rice, willows, and wild ducks on the marsh.', stamp: 'M8 27c4 9 24 11 31-2l-8 2c-4-4-10-4-13-1M8 27c-3-7 3-13 8-9 2 2 2 5 1 8M8 23l-5 1M4 42c5-3 8 3 13 0s8 3 13 0 8 3 14 0' },
   { name: 'Sopore', local: 'سوپور', note: 'Apple country, orchard after orchard.', stamp: 'M24 15c-5-5-16-3-16 9 0 11 8 18 12 18 2 0 2-1 4-1s2 1 4 1c4 0 12-7 12-18 0-12-11-14-16-9zM24 15c0-5 2-8 6-10' },
   { name: 'Baramulla', local: 'بارہ مولہ', note: 'The river leaves the valley here, and the line ends.', stamp: 'M3 24L15 8l8 13M45 24L33 8l-8 13M22 21c-8 6 8 8 0 14s-2 7-4 9M27 21c-6 6 9 9 2 14s1 7 0 9' },
+  { name: 'New Delhi', local: 'नई दिल्ली', note: 'The capital. The old tomb by the line was finished long before the railway.', stamp: 'M5 42h38M9 42V28h30v14M14 28a10 12 0 0 1 20 0M24 14V6M21 42v-8a3 3 0 0 1 6 0v8M13 42v-7M35 42v-7' },
+  { name: 'Mathura', local: 'मथुरा', note: 'Krishna’s birthplace, and peda in every shop window.', stamp: 'M10 38L38 10M15 33l3 3M20 28l3 3M25 23l3 3M31 9c6-3 9 1 8 7-5 1-8-1-8-7zM35 13c-3-1-4-3-4-4' },
+  { name: 'Sawai Madhopur', local: 'सवाई माधोपुर', note: 'The Aravalli hills begin here. There are tigers in those woods.', stamp: 'M12 15c4-6 20-6 24 0 5 8 1 25-12 25S7 23 12 15zM12 15l-3-7 8 3M36 15l3-7-8 3M24 10v7M18 12l2 5M30 12l-2 5M19 24h.1M29 24h.1M20 31l4 3 4-3M24 28v6' },
+  { name: 'Kota', local: 'कोटा', note: 'Over the deep Chambal. Hot kachori, and thousands of students at their books.', stamp: 'M4 14c7-3 14-3 20 2 6-5 13-5 20-2v24c-7-3-14-3-20 2-6-5-13-5-20-2zM24 16v24M10 21c3-.5 6 0 9 1M29 22c3-1 6-1.500 9-1M10 27c3-.5 6 0 9 1M29 28c3-1 6-1.500 9-1' },
+  { name: 'Ratlam', local: 'रतलाम', note: 'Midnight on the old timetable. Everyone gets down for poha and sev.', stamp: 'M8 26h32c0 9-7 15-16 15S8 35 8 26zM12 26c2-8 22-8 24 0M17 14c-3-4 3-5 0-9M24 13c-3-4 3-5 0-9M31 14c-3-4 3-5 0-9' },
+  { name: 'Vadodara', local: 'वडोदरा', note: 'Banyan country. The city is named for the tree.', stamp: 'M24 43V24M18 43V30M30 43V30M10 42V28M38 42V28M5 24c0-10 8-16 19-16s19 6 19 16c-5 5-33 5-38 0z' },
+  { name: 'Surat', local: 'सूरत', note: 'You crossed the Narmada and the Tapi. Silk, diamonds and undhiyu.', stamp: 'M10 17l6-7h16l6 7-14 23zM10 17h28M18 17l6 23 6-23M16 10l2 7 6-7 6 7 2-7' },
+  { name: 'Borivali', local: 'बोरीवली', note: 'The first of Mumbai. Everyone is suddenly on their feet.', stamp: 'M10 6h28v30H10zM10 14h28M15 20h18v9H15zM16 33h.1M32 33h.1M15 36l-4 7M33 36l4 7M20 10h8' },
+  { name: 'Mumbai Central', local: 'मुंबई सेंट्रल', note: 'The end of the line. The sea is a short walk away.', stamp: 'M4 42V24h7v18M14 42V12h9v30M26 42V20h7v22M36 42V28h7v14M17 17h3M17 23h3M17 29h3M29 25h1M29 31h1M3 42h42' },
+  { name: 'Howrah', local: 'হাওড়া', note: 'The great bridge, the brown river, and a million people a day.', stamp: 'M2 32h44M6 32V20l5-10 5 10v12M32 32V20l5-10 5 10v12M11 10c6 12 20 12 26 0M16 24v8M21 26v6M27 26v6M32 24v8M3 40c5-4 8 4 13 0s8 4 13 0 8 4 16 0' },
+  { name: 'Barddhaman', local: 'বর্ধমান', note: 'Rice country. Ask for mihidana, sweet and yellow.', stamp: 'M24 43V18M24 24c-6 0-9-3-10-8 6 0 9 3 10 8zM24 24c6 0 9-3 10-8-6 0-9 3-10 8zM24 33c-6 0-9-3-10-8 6 0 9 3 10 8zM24 33c6 0 9-3 10-8-6 0-9 3-10 8zM24 18c-3-4-3-8 0-12 3 4 3 8 0 12z' },
+  { name: 'Asansol', local: 'আসানসোল', note: 'Coal and steel. The furnaces glow at night.', stamp: 'M6 42V26l10 6v-6l10 6V10h7v32M36 42V18h6v24M3 42h42M29 6c3-3 6 0 9-2' },
+  { name: 'Gaya', local: 'गया', note: 'The Buddha found his answer near here, under a fig tree.', stamp: 'M24 42c-2-6-14-9-14-21 0-6 5-10 9-8 2 1 4 3 5 6 1-3 3-5 5-6 4-2 9 2 9 8 0 12-12 15-14 21zM24 42V19M24 30l-7-6M24 30l7-6' },
+  { name: 'Dehri on Sone', local: 'डेहरी ऑन सोन', note: 'One of the longest rail bridges in India is just ahead.', stamp: 'M2 20h44M4 20v16M12 20v16M20 20v16M28 20v16M36 20v16M44 20v16M4 20l4-8 4 8 4-8 4 8 4-8 4 8 4-8 4 8 4-8 4 8M3 41c5-3 8 3 13 0s8 3 13 0 8 3 16 0' },
+  { name: 'Varanasi', local: 'वाराणसी', note: 'You crossed the Ganga. The steps go down to the water, and the lamps are lit.', stamp: 'M12 30c0 6 5 10 12 10s12-4 12-10zM12 30h24M24 30c-5-4-5-9 0-16 5 7 5 12 0 16zM8 42h32M20 40v2M28 40v2' },
+  { name: 'Prayagraj', local: 'प्रयागराज', note: 'Three rivers meet here, one of them unseen.', stamp: 'M8 6c0 14 12 14 16 24M40 6c0 14-12 14-16 24M24 4v26M24 30v14M18 44h12M17 38h14' },
+  { name: 'Kanpur Central', local: 'कानपुर सेंट्रल', note: 'Tanneries, mills and wide wheat fields. Not long now.', stamp: 'M6 42V24h36v18M6 24l6-8 6 8M18 24l6-8 6 8M30 24l6-8 6 8M12 42v-9h6v9M30 42v-9h6v9M24 16V6' },
+  { name: 'New Delhi', local: 'नई दिल्ली', note: 'The capital, a night and a day from Howrah.', stamp: 'M5 42h38M9 42V28h30v14M14 28a10 12 0 0 1 20 0M24 14V6M21 42v-8a3 3 0 0 1 6 0v8M13 42v-7M35 42v-7' },
+  { name: 'New Jalpaiguri', local: 'न्यू जलपाईगुड़ी', note: 'The plains end here. Change to the little blue train.', stamp: 'M7 34V18h12v-8h16v24M7 26h28M13 18v-6h4M39 34h5M14 38a4 4 0 1 0 .01 0zM29 38a4 4 0 1 0 .01 0zM24 15h7v6h-7z' },
+  { name: 'Sukna', local: 'सुकना', note: 'Elephant forest. The climb starts at the end of the platform.', stamp: 'M8 40V26c0-9 7-14 15-14 9 0 15 5 15 13v15h-6V31H17v9zM38 22c5 1 6 6 5 12 0 3-3 3-3 0M30 19h.1M24 17c-5 1-6 8-1 10 4-1 5-7 1-10z' },
+  { name: 'Rangtong', local: 'रंगटोंग', note: 'Sal trees, ferns, and the road crossing back and forth.', stamp: 'M24 43V8M24 14l-9 8h18zM24 21L12 32h24zM24 30L10 40h28z' },
+  { name: 'Tindharia', local: 'तिनधरिया', note: 'The train goes backwards up a zigzag to gain height.', stamp: 'M6 41h30L12 29h26L16 17h20L22 7' },
+  { name: 'Kurseong', local: 'खरसाङ', note: 'White orchids, and the first of the snow mountains.', stamp: 'M24 24c-8-10-3-18 0-18s8 8 0 18zM24 24c-12-2-17 5-15 9s13 2 15-9zM24 24c12-2 17 5 15 9s-13 2-15-9zM24 24v18' },
+  { name: 'Sonada', local: 'सोनादा', note: 'Cloud on the platform, and a dog asleep in it.', stamp: 'M12 30a8 8 0 0 1 2-15 11 11 0 0 1 20-1 8 8 0 0 1 2 16zM10 36h22M18 42h22' },
+  { name: 'Ghum', local: 'घुम', note: '2,258 metres. The highest railway station in India.', stamp: 'M8 42V26h32v16M4 26l8-8h24l8 8M14 18l6-7h8l6 7M24 11V5M21 42v-9h6v9M12 32h5M31 32h5' },
+  { name: 'Darjeeling', local: 'दार्जिलिङ', note: 'Kangchenjunga, if the cloud lifts. And tea, whether it does or not.', stamp: 'M2 40l11-17 5 6 9-20 6 12 3-4 10 23zM21 22l6 4 4-5' },
+  { name: 'Mumbai CSMT', local: 'छ. शि. म. टर्मिनस', note: 'The grandest station in India. The office crowd runs for this train.', stamp: 'M4 42V26h10v16M34 42V26h10v16M14 42V20h20v22M17 20a7 9 0 0 1 14 0M24 11V4M21 42v-8a3 3 0 0 1 6 0v8M9 26v-6M39 26v-6' },
+  { name: 'Dadar', local: 'दादर', note: 'Marigolds by the basketful, at five in the morning.', stamp: 'M24 18a6 6 0 1 0 .01 0zM24 18c-4-10 4-10 0 0M30 24c10-4 10 4 0 0M24 30c4 10-4 10 0 0M18 24c-10 4-10-4 0 0M28 20c4-10 10-4 0 0M28 28c10 4 4 10 0 0M20 28c-4 10-10 4 0 0M20 20c-10-4-4-10 0 0' },
+  { name: 'Kalyan', local: 'कल्याण', note: 'The lines part here. Ours goes to the mountains.', stamp: 'M24 43V28M24 28C24 18 12 18 12 6M24 28c0-10 12-10 12-22M20 36h8M16 18h8M26 18h8M10 11h5M33 11h5' },
+  { name: 'Karjat', local: 'कर्जत', note: 'Extra engines couple on behind. Eat your vada pav now.', stamp: 'M8 22c0-8 32-8 32 0M8 22h32M8 34h32c0 6-4 8-8 8H16c-4 0-8-2-8-8zM10 28c4-4 7 3 11 0s7 3 11 0 5-1 6 0' },
+  { name: 'Khandala', local: 'खंडाळा', note: 'Up the ghat, tunnel after tunnel, with waterfalls in between.', stamp: 'M4 42L16 10h16l12 32M20 10v14c0 6 2 8 1 18M27 10v10c0 8-2 12 0 22M10 42h28' },
+  { name: 'Lonavala', local: 'लोणावळा', note: 'Everyone buys chikki. Nobody knows why it tastes better here.', stamp: 'M8 14h32v22H8zM16 14v22M24 14v22M32 14v22M8 25h32M12 19h.1M20 30h.1M28 19h.1M36 30h.1' },
+  { name: 'Shivajinagar', local: 'शिवाजीनगर', note: 'Two rivers and a thousand scooters.', stamp: 'M12 34a5 5 0 1 0 .01 0zM36 34a5 5 0 1 0 .01 0zM17 39h14l4-14h-6M33 25l-3-13h-5M17 39c0-7-5-9-9-9' },
+  { name: 'Pune', local: 'पुणे', note: 'The Queen is home. She has been doing this since 1930.', stamp: 'M8 36l-3-20 10 8 9-14 9 14 10-8-3 20zM8 42h32M24 27a2 2 0 1 0 .01 0z' },
 ];
 
 /** A railway, and which of the stations above are its own: `first` up to but not including `end`. */
-export interface Route { id: string; name: string; tagline: string; first: number; end: number; /** 1 is main-line pace. */ pace: number; /** The language of its boards. */ lang: string; /** Weather it can have; the first is what you find on arrival. */ sky: RainLevel[]; }
+export interface Route { id: string; name: string; tagline: string; first: number; end: number; /** 1 is main-line pace. */ pace: number; /** The language of its boards. */ lang: string; /** Weather it can have; the first is what you find on arrival. */ sky: RainLevel[]; /** The train that runs here, unless the passenger chooses another. */ train: TrainId; }
 const MONSOON: RainLevel[] = ['steady', 'easing', 'downpour', 'fog', 'clear'];
 export const ROUTES: Route[] = [
-  { id: 'konkan', name: 'Konkan Railway', tagline: 'Paddy, palms and red rock, Roha to Goa', first: 0, end: 13, pace: 1, lang: 'mr', sky: MONSOON },
-  { id: 'nilgiri', name: 'Nilgiri Mountain Railway', tagline: 'Up through jungle and tea, into the mist', first: 13, end: 21, pace: 0.6, lang: 'ta', sky: MONSOON },
-  { id: 'pamban', name: 'Pamban Line', tagline: 'Palmyra country, then a bridge over the sea', first: 21, end: 27, pace: 0.9, lang: 'ta', sky: MONSOON },
-  { id: 'desert', name: 'Desert Line', tagline: 'Dunes, camels and gold forts, Jodhpur to Jaisalmer', first: 27, end: 36, pace: 1, lang: 'hi', sky: ['clear', 'dust', 'fog', 'steady'] },
-  { id: 'kashmir', name: 'Kashmir Valley Railway', tagline: 'Snow peaks, orchards and lakes, by way of Srinagar', first: 36, end: 45, pace: 0.9, lang: 'ur', sky: ['snow', 'bright', 'clear', 'fog', 'steady'] },
+  { id: 'konkan', name: 'Konkan Railway', tagline: 'Paddy, palms and red rock, Roha to Goa', first: 0, end: 13, pace: 1, lang: 'mr', sky: MONSOON, train: 'express' },
+  { id: 'nilgiri', name: 'Nilgiri Mountain Railway', tagline: 'Up through jungle and tea, into the mist', first: 13, end: 21, pace: 0.6, lang: 'ta', sky: MONSOON, train: 'toy' },
+  { id: 'pamban', name: 'Pamban Line', tagline: 'Palmyra country, then a bridge over the sea', first: 21, end: 27, pace: 0.9, lang: 'ta', sky: MONSOON, train: 'express' },
+  { id: 'desert', name: 'Desert Line', tagline: 'Dunes, camels and gold forts, Jodhpur to Jaisalmer', first: 27, end: 36, pace: 1, lang: 'hi', sky: ['clear', 'dust', 'fog', 'steady'], train: 'palace' },
+  { id: 'kashmir', name: 'Kashmir Valley Railway', tagline: 'Snow peaks, orchards and lakes, by way of Srinagar', first: 36, end: 45, pace: 0.9, lang: 'ur', sky: ['snow', 'bright', 'clear', 'fog', 'steady'], train: 'vande' },
+  { id: 'rajdhani', name: 'Rajdhani Route', tagline: 'New Delhi to Mumbai, through mustard fields and over the Chambal and the Narmada', first: 45, end: 54, pace: 1.2, lang: 'hi', sky: ['clear', 'fog', 'steady', 'easing', 'downpour'], train: 'rajdhani' },
+  { id: 'ganga', name: 'Ganga Mail Route', tagline: 'Howrah to New Delhi, by Gaya, Varanasi and the great river', first: 54, end: 63, pace: 1.15, lang: 'hi', sky: ['fog', 'clear', 'steady', 'easing', 'downpour'], train: 'duronto' },
+  { id: 'darjeeling', name: 'Darjeeling Himalayan Railway', tagline: 'The toy train, from the plains to Ghum and the snow mountains', first: 63, end: 71, pace: 0.55, lang: 'ne', sky: ['clear', 'fog', 'easing', 'steady', 'downpour'], train: 'toy' },
+  { id: 'deccan', name: 'Deccan Queen Route', tagline: 'Mumbai to Pune, up the ghats among the waterfalls', first: 71, end: 79, pace: 1, lang: 'mr', sky: ['steady', 'easing', 'downpour', 'fog', 'clear'], train: 'queen' },
 ];
 export const routeOf = (station: number): Route => ROUTES.find((r) => station < r.end) ?? ROUTES[0];
 
 /** The weather asked for, if this railway ever has it. */
 export const weatherAt = (station: number, w: RainLevel): RainLevel => { const { sky } = routeOf(station); return sky.includes(w) ? w : (w === 'easing' || w === 'downpour') && sky.includes('steady') ? 'steady' : sky[0]; };
 
-export type Land = 'konkan' | 'goa' | 'jungle' | 'tea' | 'plain' | 'coast' | 'desert' | 'vale';
+export type Land = 'konkan' | 'goa' | 'jungle' | 'tea' | 'plain' | 'coast' | 'desert' | 'vale' | 'north' | 'city' | 'hima';
+
+/** The script a name is painted in, for the browser to choose a typeface by. */
+export const scriptOf = (local: string): string => (/[\u0980-\u09ff]/.test(local) ? 'bn' : /[\u0b80-\u0bff]/.test(local) ? 'ta' : /[\u0600-\u06ff]/.test(local) ? 'ur' : 'hi');
 
 /** What lies between a station and the next one. Distances are metres from departure. */
 export interface Leg {
@@ -90,6 +132,8 @@ export interface Leg {
   /** Height of the hills, 1 being usual. */
   hills: number;
   land: Land;
+  /** Something famous beside this stretch: how far along, and how far out. */
+  sight?: { name: string; at: number; z: number };
 }
 export const LEGS: Leg[] = [
   { cycle: 2200, river: { from: 480, to: 760 }, tunnel: { from: 1420, to: 1620 }, palms: 0.4, villages: 0.6, hills: 1, land: 'konkan' },
@@ -137,6 +181,40 @@ export const LEGS: Leg[] = [
   { cycle: 2300, river: { from: 600, to: 900 }, tunnel: null, palms: 0.5, villages: 0.6, hills: 1.5, land: 'vale' },
   { cycle: 2300, river: { from: 1200, to: 1400 }, tunnel: null, palms: 0.35, villages: 0.6, hills: 1.7, land: 'vale' },
   { cycle: 2300, river: { from: 800, to: 980 }, tunnel: null, palms: 0.35, villages: 0.6, hills: 1.8, land: 'vale' },
+  { cycle: 2400, river: { from: 1500, to: 1580 }, tunnel: null, palms: 0.1, villages: 0.8, hills: 0, land: 'north' },
+  { cycle: 2500, river: { from: 1100, to: 1220 }, tunnel: null, palms: 0.1, villages: 0.7, hills: 0.12, land: 'north' },
+  { cycle: 2500, river: { from: 1300, to: 1720 }, tunnel: null, high: true, palms: 0.12, villages: 0.4, hills: 0.75, land: 'north' },
+  { cycle: 2600, river: { from: 1500, to: 1580 }, tunnel: { from: 620, to: 820 }, palms: 0.12, villages: 0.4, hills: 0.8, land: 'north' },
+  { cycle: 2500, river: { from: 900, to: 1000 }, tunnel: { from: 1500, to: 1620 }, palms: 0.15, villages: 0.5, hills: 0.7, land: 'north' },
+  { cycle: 2700, river: { from: 760, to: 1620 }, tunnel: null, palms: 0.35, villages: 0.7, hills: 0.05, land: 'north' },
+  { cycle: 2500, river: { from: 700, to: 1060 }, tunnel: null, palms: 0.5, villages: 0.7, hills: 0.12, land: 'north' },
+  { cycle: 2200, river: { from: 1100, to: 1300 }, tunnel: null, palms: 0.3, villages: 1, hills: 0.4, land: 'city' },
+  { cycle: 2200, river: null, tunnel: null, palms: 0.3, villages: 1, hills: 0.2, land: 'city' },
+  { cycle: 2400, river: { from: 600, to: 760 }, tunnel: null, palms: 0.75, villages: 0.8, hills: 0, land: 'north' },
+  { cycle: 2300, river: { from: 1200, to: 1300 }, tunnel: null, palms: 0.55, villages: 0.8, hills: 0, land: 'north' },
+  { cycle: 2500, river: { from: 1100, to: 1220 }, tunnel: { from: 560, to: 700 }, palms: 0.15, villages: 0.4, hills: 0.9, land: 'north' },
+  { cycle: 2400, river: { from: 1200, to: 1360 }, tunnel: null, palms: 0.15, villages: 0.6, hills: 0.35, land: 'north' },
+  { cycle: 3200, river: { from: 480, to: 1780 }, tunnel: null, sight: { name: 'ghats', at: 1712, z: 104 }, palms: 0.12, villages: 0.6, hills: 0.12, land: 'north' },
+  { cycle: 2500, river: { from: 1000, to: 1500 }, tunnel: null, sight: { name: 'ghats', at: 1432, z: 104 }, palms: 0.1, villages: 0.8, hills: 0, land: 'north' },
+  { cycle: 2400, river: { from: 760, to: 1160 }, tunnel: null, palms: 0.08, villages: 0.7, hills: 0, land: 'north' },
+  { cycle: 2500, river: { from: 900, to: 1000 }, tunnel: null, palms: 0.08, villages: 0.8, hills: 0, land: 'north' },
+  { cycle: 2400, river: { from: 1200, to: 1280 }, tunnel: null, palms: 0.08, villages: 0.9, hills: 0, land: 'north' },
+  { cycle: 2000, river: { from: 900, to: 1060 }, tunnel: null, palms: 0.3, villages: 0.4, hills: 0.8, land: 'tea' },
+  { cycle: 1900, river: { from: 1100, to: 1160 }, tunnel: null, palms: 0.2, villages: 0.2, hills: 1.4, land: 'jungle' },
+  { cycle: 1900, river: { from: 1000, to: 1060 }, tunnel: null, high: true, palms: 0.1, villages: 0.2, hills: 1.6, land: 'jungle' },
+  { cycle: 1900, river: { from: 1240, to: 1290 }, tunnel: null, palms: 0, villages: 0.5, hills: 1.3, land: 'hima' },
+  { cycle: 1900, river: { from: 1300, to: 1330 }, tunnel: null, palms: 0, villages: 0.6, hills: 1.35, land: 'hima' },
+  { cycle: 1900, river: { from: 900, to: 930 }, tunnel: null, palms: 0, villages: 0.5, hills: 1.3, land: 'hima' },
+  { cycle: 2000, river: null, tunnel: null, palms: 0, villages: 0.8, hills: 1.4, land: 'hima' },
+  { cycle: 2000, river: null, tunnel: null, palms: 0, villages: 0.8, hills: 1.4, land: 'hima' },
+  { cycle: 2100, river: null, tunnel: null, palms: 0.35, villages: 1, hills: 0.05, land: 'city' },
+  { cycle: 2200, river: { from: 1100, to: 1360 }, tunnel: null, palms: 0.35, villages: 1, hills: 0.3, land: 'city' },
+  { cycle: 2300, river: { from: 900, to: 1060 }, tunnel: null, palms: 0.4, villages: 0.6, hills: 0.9, land: 'konkan' },
+  { cycle: 2700, river: { from: 1500, to: 1590 }, tunnel: { from: 560, to: 860 }, high: true, palms: 0.15, villages: 0.2, hills: 1.7, land: 'jungle' },
+  { cycle: 2300, river: { from: 900, to: 960 }, tunnel: { from: 1300, to: 1480 }, palms: 0.1, villages: 0.5, hills: 1.5, land: 'konkan' },
+  { cycle: 2400, river: { from: 1000, to: 1120 }, tunnel: null, palms: 0.1, villages: 0.6, hills: 0.8, land: 'north' },
+  { cycle: 2200, river: { from: 700, to: 860 }, tunnel: null, palms: 0.2, villages: 1, hills: 0.4, land: 'city' },
+  { cycle: 2200, river: { from: 900, to: 1000 }, tunnel: null, palms: 0.2, villages: 1, hills: 0.4, land: 'city' },
 ];
 
 export function nextStationIndex(index: number): number {

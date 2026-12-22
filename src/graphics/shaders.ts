@@ -5,7 +5,7 @@ uniform vec2 uRes,uP0; uniform float uPs,uHills,uGrey,uBreak; uniform float uCam
 uniform vec3 uSkyTop,uSkyHor,uFog,uLight; uniform float uNight,uFlash,uFogD;
 uniform vec2 uRiver,uTunnel; uniform vec4 uBio; uniform vec2 uRoad; uniform vec3 uBolt; // tea, sea, dry country
 uniform vec4 uAir; // cleared sky, veil over the distance, wet ground, snow lying
-uniform vec2 uLand; // desert, mountain valley
+uniform vec3 uLand; // desert, high mountains, northern fields (1) or city (2)
 uniform vec4 uPlat; // platform a.from,a.to,b.from,b.to
 #define FRAG (uP0+gl_FragCoord.xy*uPs)
 const float WALL=4.6, PH=1.35, PD=10.;
@@ -242,12 +242,14 @@ vec3 fields(vec2 p,float z){
   float dx=min(fract(sx/cw),1.-fract(sx/cw))*cw;
   float dz=min(z-z0,z1-z);
   vec3 g=mix(vec3(.17,.29,.10),vec3(.40,.47,.17),n)*mix(vec3(1.),vec3(1.18,1.0,.62),step(.80,fract(n*13.)))*mix(vec3(1.),vec3(1.16,1.0,.74),uBio.z);
+  if(uLand.z>1.5) g=mix(vec3(.34,.33,.20),vec3(.44,.40,.28),n);
+  else if(uLand.z>.5){ float q=fract(n*7.3); g=q>.62?vec3(.80,.66,.10):q>.34?mix(vec3(.28,.40,.13),vec3(.36,.46,.15),n):mix(vec3(.62,.52,.26),vec3(.44,.42,.17),n); if(q>.62) g=mix(g,vec3(.30,.40,.10),.55*n2(vec2(x*9.,z*4.))*(1.-lod)); }
   float row=sin((z+n1(x*.6)*.25)*(9.-n*3.))*.5+.5;
   float blade=n2(vec2(x*7.,z*5.));
   g*=.72+.34*mix(row,.5,clamp(.35+z*.03,0.,1.))+.22*(mix(blade,.5,lod)-.5);
   g*=.85+.4*n2(vec2(x*.05+uT*.25,z*.09)); // wind crossing the paddy
   c=g;
-  if(n>.52+.12*uBio.z){ // flooded, just transplanted
+  if(n>.52+.12*uBio.z+.36*min(uLand.z,1.)){ // flooded, just transplanted
    vec3 s=water(p,w,z,vec3(.20,.22,.14),1.);
    vec2 q=vec2(x*2.6+h1(floor(z*3.2))*.5,z*3.2);vec2 qi=floor(q);float sd=h2(qi),se=h2(qi+31.);
    vec2 tf=fract(q)-vec2(.3+.4*sd,.12); float fan=abs(tf.x-(se-.5)*.3*tf.y)/(.05+.22*max(tf.y,0.)); // a tuft of seedlings, fanning out

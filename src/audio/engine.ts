@@ -1,6 +1,7 @@
 import type { CompartmentState } from '../types';
 import type { Line, Meet } from '../journey/world';
 import { calculateLampHumGain, calculateWindowFilterCutoff, jointInterval } from './mapping';
+import { Voices } from './voices';
 import { Radio } from './radio';
 import { createBrownNoiseBuffer, createPatterBuffer, createPinkNoiseBuffer, createTunnelImpulse, LOOP_FADE } from './noise';
 
@@ -8,7 +9,7 @@ export class AudioEngine {
   private ctx: AudioContext | null = null;
   private master!: GainNode; private outside!: GainNode; private inside!: GainNode; private muffle!: BiquadFilterNode; private tunnelSend!: GainNode;
   private rain!: GainNode; private patter!: GainNode; private rumble!: GainNode; private roar!: GainNode; private hum!: GainNode; private trainIn!: GainNode; private trainOut!: GainNode; private radio!: Radio;
-  private brown!: AudioBuffer; private pink!: AudioBuffer;
+  private dusk!: GainNode; private voices!: Voices; private brown!: AudioBuffer; private pink!: AudioBuffer;
   private nextJoint = 0; private nextFrog = 0; private nextBird = 0; private nextCricket = 0; private state: CompartmentState | null = null;
 
   /** The train on the other track, if there is one. */
@@ -26,7 +27,7 @@ export class AudioEngine {
       // Whatever the sliders say, the peaks round off below full scale instead of breaking up.
       const half = ctx.createGain(), soft = ctx.createWaveShaper(), curve = new Float32Array(2049); for (let i = 0; i < 2049; i++) curve[i] = 0.96 * Math.tanh((i / 1024 - 1) * 2);
       half.gain.value = 0.5; soft.curve = curve; soft.oversample = '2x'; comp.connect(half); half.connect(soft); soft.connect(ctx.destination);
-      this.master = gain(0, comp);
+      this.dusk = gain(1, comp); this.master = gain(0, this.dusk);
       this.inside = gain(1, this.master);
       this.muffle = ctx.createBiquadFilter(); this.muffle.type = 'lowpass'; this.muffle.frequency.value = 650; this.muffle.connect(this.master);
       this.outside = gain(1, this.muffle);
@@ -47,6 +48,7 @@ export class AudioEngine {
       this.hum = gain(0, this.inside);
       for (const [f, a] of [[100, 1], [200, 0.35], [300, 0.15]]) { const o = ctx.createOscillator(); o.frequency.value = f; o.connect(gain(a, this.hum)); o.start(); }
       this.radio = new Radio(ctx, this.master, this.pink, createTunnelImpulse(ctx, 1.6));
+      this.voices = new Voices(ctx, this.inside, this.outside, verb);
       this.ctx = ctx; this.nextJoint = ctx.currentTime + 0.4; this.nextFrog = ctx.currentTime + 2;
       window.setInterval(() => this.tick(), 60);
       return true;
@@ -57,7 +59,7 @@ export class AudioEngine {
     this.state = state; if (!this.ctx) return;
     const t = this.ctx.currentTime;
     this.master.gain.setTargetAtTime(state.muted ? 0 : Math.pow(state.volume, 1.5) * 1.25, t, 0.08);
-    this.radio.setOn(state.radio, state.mix.music * 1.15);
+    this.radio.setOn(state.radio, state.mix.music * (state.zen ? 0.62 : 1.15));
     this.hum.gain.setTargetAtTime(calculateLampHumGain(state.lamp), t, 0.08);
   }
 
@@ -67,7 +69,8 @@ export class AudioEngine {
     const t = c.currentTime, v = this.line.v, k = Math.min(1, v / 25), dark = this.line.tunnelDepth(), open = s.window === 'closed' ? 0 : s.window === 'half' ? 0.55 : 1;
     const to = (p: AudioParam, x: number, tc = 0.25) => p.setTargetAtTime(x, t, tc);
     to(this.muffle.frequency, calculateWindowFilterCutoff(s.window) * (dark > 0.5 ? 0.75 : 1), 0.16);
-    const wet = (s.mix.rain / 0.8) * (({ easing: 0.42, steady: 1, downpour: 1.55 } as Record<string, number>)[s.rain] ?? 0), going = s.mix.train / 0.7;
+    const wet = (s.mix.rain / 0.8) * (({ easing: 0.42, steady: 1, downpour: 1.55 } as Record<string, number>)[s.rain] ?? 0), going = (s.mix.train / 0.7) * (s.zen ? 0.7 : 1);
+    this.voices.tick(s, s.phase === 'riding' && v > 12 ? 0 : Math.max(0, ...this.line.stations.map((q) => 1 - Math.abs(q.x - this.line.x) / 95)));
     to(this.rain.gain, (0.42 + open * 0.3) * (1 - dark * 0.93) * wet, 0.6);
     to(this.patter.gain, (0.55 - open * 0.15) * (1 - dark) * wet, 0.6);
     to(this.trainIn.gain, going); to(this.trainOut.gain, going);
@@ -83,7 +86,7 @@ export class AudioEngine {
     to(this.sea.gain, this.line.leg.land === 'coast' ? (0.34 + 0.3 * Math.pow(Math.sin(t * 0.42) * 0.5 + 0.5, 2) + 0.1 * Math.sin(t * 0.97)) * (this.line.onBridge() ? 1.2 : 0.8) : 0, 0.7);
     // The bell at a level crossing drops in pitch as it goes by.
     const g = this.line.crossings(this.line.x - 70, this.line.x + 110)[0];
-    if (g !== undefined && v > 1 && !document.hidden) { const d = g - this.line.x; to(this.bell.gain, 0.5 / (1 + (d * d) / 420), 0.1); to(this.bellPan.pan, Math.max(-0.9, Math.min(0.9, d / 40)), 0.1); if (t > this.nextBell) { const f = 1180 * (1 + (0.075 * Math.max(-1, Math.min(1, d / 14)) * v) / 14); for (const [m, a] of [[1, 0.5], [2.4, 0.2], [3.9, 0.1]]) this.tone(t, 0.32, f * m, 'sine', this.env(t, a, 0.002, 0.28, this.bell)); this.nextBell = t + 0.34; } }
+    if (g !== undefined && v > 1 && !document.hidden && !s.zen) { const d = g - this.line.x; to(this.bell.gain, 0.5 / (1 + (d * d) / 420), 0.1); to(this.bellPan.pan, Math.max(-0.9, Math.min(0.9, d / 40)), 0.1); if (t > this.nextBell) { const f = 1180 * (1 + (0.075 * Math.max(-1, Math.min(1, d / 14)) * v) / 14); for (const [m, a] of [[1, 0.5], [2.4, 0.2], [3.9, 0.1]]) this.tone(t, 0.32, f * m, 'sine', this.env(t, a, 0.002, 0.28, this.bell)); this.nextBell = t + 0.34; } }
     // Background tabs only wake us about once a second, so look further ahead there.
     const ahead = document.hidden ? 2.2 : 0.25, gap = jointInterval(v);
     if (this.nextJoint < t) this.nextJoint = t + 0.02;
@@ -135,22 +138,29 @@ export class AudioEngine {
   knob() { this.tap(1300, 0.22); }
 
   thunder(delay: number) {
-    const c = this.ctx; if (!c) return; const at = c.currentTime + delay, near = Math.max(0.35, 1.25 - delay * 0.22);
+    const c = this.ctx; if (!c) return; const at = c.currentTime + delay, near = Math.max(0.35, 1.25 - delay * 0.22) * (this.state?.zen ? 0.22 : 1);
     const pan = c.createStereoPanner(); pan.pan.value = Math.random() * 1.2 - 0.6; pan.connect(this.master);
     for (let i = 0; i < 5; i++) { const w = at + i * (0.25 + Math.random() * 0.55), len = 1.6 + Math.random() * 2.4; this.burst(w, len + 0.4, this.brown, 'lowpass', 240 - i * 26, 0.6, this.env(w, near * (0.95 - i * 0.14), 0.06 + i * 0.07, len, pan)); }
   }
   /** The locomotive, some way up the train. */
   horn() {
-    const c = this.ctx; if (!c) return; const t = c.currentTime + 0.05, lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1300; lp.connect(this.outside); lp.connect(this.tunnelSend);
+    const c = this.ctx; if (!c || this.state?.zen) return; const t = c.currentTime + 0.05, lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1300; lp.connect(this.outside); lp.connect(this.tunnelSend);
     const direct = c.createGain(); direct.gain.value = 0.35; lp.connect(direct); direct.connect(this.inside);
     for (const [at, len] of [[t, 0.55], [t + 0.85, 1.9]]) for (const f of [311, 370, 466]) {
       const g = c.createGain(); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.075, at + 0.09); g.gain.setValueAtTime(0.075, at + len - 0.15); g.gain.linearRampToValueAtTime(0, at + len + 0.15); g.connect(lp);
       this.tone(at, len + 0.2, f, 'sawtooth', g); this.tone(at, len + 0.2, f * 1.006, 'square', g);
     }
   }
+  /** Everything down to `level`, over `seconds`. */
+  fade(level: number, seconds: number) { if (!this.ctx) return; const g = this.dusk.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(level, t + seconds); }
+  /** Which station this is, over the loudspeakers. */
+  announce(station: number, wait: number) { if (this.ctx) void this.voices.announce(station, wait); }
+  hush() { if (this.ctx) this.voices.hush(); }
+  leaving() { if (this.ctx) this.voices.leaving(); }
+  callChai(station: number) { if (this.ctx) this.voices.call(station); }
   /** Platform announcement bells, as the train comes to rest. */
   playChime() {
-    if (!this.ctx) return; const t = this.ctx.currentTime + 0.1;
+    if (!this.ctx || this.state?.zen) return; const t = this.ctx.currentTime + 0.1;
     [659.3, 523.3, 587.3, 392].forEach((f, i) => { for (const [m, a] of [[1, 0.2], [2.01, 0.07], [3.02, 0.03]]) this.tone(t + i * 0.52, 2.4, f * m, 'sine', this.env(t + i * 0.52, a, 0.006, 2.2 / m, this.master)); });
   }
   /** The other driver sounds the horn as the two trains meet, and it falls as it goes by. */

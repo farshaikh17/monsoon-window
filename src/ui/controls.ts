@@ -10,6 +10,13 @@ import nilgiri from '../assets/nilgiri.webp';
 import pamban from '../assets/pamban.webp';
 import desert from '../assets/desert.webp';
 import kashmir from '../assets/kashmir.webp';
+import rajdhani from '../assets/rajdhani.webp';
+import ganga from '../assets/ganga.webp';
+import darjeeling from '../assets/darjeeling.webp';
+import deccan from '../assets/deccan.webp';
+import zenView from '../assets/zen.webp';
+import { trainFor, trainOf } from '../journey/trains';
+import { dress } from './trains';
 
 export interface Actions {
   board: () => void;
@@ -22,6 +29,8 @@ export interface Actions {
   toggleRadio: () => void;
   openBook: () => void;
   lean: () => void;
+  zen: () => void;
+  trains: () => void;
   takeSeat: () => void;
   goTo: (station: number) => void;
   clock: () => void;
@@ -49,13 +58,18 @@ const ICONS = {
   camera: icon('M4 8h4l1.500-3h5L16 8h4v11H4zM12 10a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z'),
   map: icon('M9 4L4 6v14l5-2 6 2 5-2V4l-5 2zM9 4v14M15 6v14'),
   more: icon('M5 12h.1M12 12h.1M19 12h.1'),
+  zen: icon('M12 21c-5 0-8-3-9-7 3 0 5 .5 7 2-2-3-2-7 2-12 4 5 4 9 2 12 2-1.500 4-2 7-2-1 4-4 7-9 7z'),
+  train: icon('M6 4h12a2 2 0 0 1 2 2v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V6a2 2 0 0 1 2-2zM4 11h16M8 14.500h.1M16 14.500h.1M8 18l-2 3M16 18l2 3'),
   help: icon('M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2M12 17.5v.1'),
 };
 const TIME = { dawn: 'Dawn', day: 'Afternoon', dusk: 'Dusk', night: 'Night' };
 export const WEATHER: Record<RainLevel, string> = { easing: 'Light rain', steady: 'Steady rain', downpour: 'Downpour', clear: 'Clear sky', fog: 'Fog', snow: 'Snowfall', bright: 'Sun on snow', dust: 'Dust storm' };
-const PLACES: Record<string, [picture: string, name: string, say: string]> = {
+/** In the order people meet them; the railways themselves keep their own. */
+const ORDER = ['konkan', 'rajdhani', 'kashmir', 'darjeeling', 'ganga', 'desert', 'deccan', 'pamban', 'nilgiri'];
+export const PLACES: Record<string, [picture: string, name: string, say: string]> = {
   konkan: [konkan, 'Konkan coast', 'Rain, palms and paddy'], nilgiri: [nilgiri, 'Nilgiri hills', 'Tea gardens in the mist'], pamban: [pamban, 'Pamban bridge', 'A train across the sea'],
   desert: [desert, 'Rajasthan', 'Dunes, camels, gold forts'], kashmir: [kashmir, 'Kashmir', 'Snow peaks and lakes'],
+  rajdhani: [rajdhani, 'Delhi to Mumbai', 'The Rajdhani, past mustard fields'], ganga: [ganga, 'Howrah to Delhi', 'Varanasi and the Ganga'], darjeeling: [darjeeling, 'Darjeeling', 'The toy train and the snows'], deccan: [deccan, 'Mumbai to Pune', 'The Deccan Queen climbs the ghats'],
 };
 const WINDOW = { closed: 'Window shut', half: 'Window half open', open: 'Window open' };
 const SPEED = { idle: 'Train stopped', cruising: 'Normal speed', express: 'Express speed' };
@@ -65,7 +79,7 @@ export class Controls {
   private $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
   private last: Partial<CompartmentState> = {};
   private quiet = 0;
-  private drawn = ''; private skyFor = '';
+  private drawn = ''; private dressed = ''; private skyFor = '';
 
   constructor(private store: Store, private act: Actions) {
     const ui = document.createElement('div'); ui.id = 'ui';
@@ -75,13 +89,14 @@ export class Controls {
       <button class="hot" id="hot-chain" data-tip="Pull to stop the train"></button>
       <button class="hot" id="hot-chai" data-tip="Take a sip" aria-label="Take a sip of chai"></button>
       <button class="hot" id="hot-radio" data-tip="Radio"></button>
+      <button class="hot" id="hot-train" data-tip="Change train"></button>
       <button class="hot" id="hot-book" data-tip="Ticket book" aria-label="Open the ticket book"></button>
       </div>
       <section id="opening" aria-label="Welcome">
         <h1>Monsoon Window</h1>
         <p id="welcome"></p>
         <button id="seat" class="go">Take your seat</button>
-        <div id="places"><h2 id="places-h"></h2><div class="cards">${ROUTES.map((r) => `<button data-route="${r.id}"><img src="${PLACES[r.id][0]}" alt="" width="480" height="300" /><b>${PLACES[r.id][1]}</b><span>${PLACES[r.id][2]}</span></button>`).join('')}</div></div>
+        <div id="places"><h2 id="places-h"></h2><div class="cards">${ORDER.map((id) => `<button data-route="${id}"><img src="${PLACES[id][0]}" alt="" width="480" height="300" /><b>${PLACES[id][1]}</b><span>${PLACES[id][2]}</span></button>`).join('')}<button data-just><img src="${zenView}" alt="" width="480" height="300" /><b>Just ride</b><span>Zen. No timer, only the window</span></button></div></div>
         <small>Best with headphones. Free, with no account.</small>
       </section>
       <main id="dock">
@@ -111,14 +126,16 @@ export class Controls {
             </div></span>
           <span class="holder"><button id="c-sound" aria-haspopup="true" aria-expanded="false" aria-controls="mixer"></button>
             <div id="mixer" class="pop" hidden role="group" aria-label="Sound levels">
-              ${[['volume', 'Volume'], ['m-rain', 'Weather'], ['m-train', 'Train'], ['m-music', 'Radio']].map(([id, n]) => `<label>${n}<input id="${id}" type="range" min="0" max="100" /></label>`).join('')}
+              ${[['volume', 'Volume'], ['m-rain', 'Weather'], ['m-train', 'Train'], ['m-music', 'Radio'], ['m-voice', 'Voices']].map(([id, n]) => `<label>${n}<input id="${id}" type="range" min="0" max="100" /></label>`).join('')}
               <button id="c-mute" class="plain"></button>
             </div></span>
-          <button id="c-lean">${ICONS.lean}<span></span></button>
+          <button id="c-zen">${ICONS.zen}<span>Zen</span></button>
           <button id="change" aria-label="Change journey">${ICONS.map}<span>Journeys</span></button>
           <button id="c-help" aria-label="How it works">${ICONS.help}<span><i class="wide">How it works</i><i class="slim">Help</i></span></button>
           <span class="holder"><button id="c-more" aria-haspopup="true" aria-expanded="false" aria-controls="more-pop">${ICONS.more}<span>More</span></button>
             <div id="more-pop" class="pop" hidden role="group" aria-label="More controls">
+              <button id="c-lean">${ICONS.lean}<span></span></button>
+              <button id="c-train">${ICONS.train}<span>Change train</span></button>
               <button id="c-window">${ICONS.window}<span></span></button>
               <button id="c-lamp">${ICONS.lamp}<span></span></button>
               <button id="c-radio">${ICONS.radio}<span></span></button>
@@ -140,15 +157,18 @@ export class Controls {
         <li><b>Arrive.</b> When your time is up the train pulls in, your ticket is stamped, and you get a break.</li>
       </ol>
       <button class="go" id="tour">Show me around</button>
+      <h3>Only want some peace?</h3>
+      <p>Choose Zen. Everything goes away except the window, the rails and a quiet radio. It can breathe with you, or fade out as you fall asleep.</p>
       <h3>Things you can touch</h3>
       <ul>
         <li>Pull the red chain to stop the train and pause your timer. Pull it again to go on.</li>
         <li>Slide the window by its metal rail, and draw on the glass with your finger.</li>
         <li>Tap the lamp, the radio, the glass of chai, or the blue book that keeps your tickets.</li>
+        <li>Tap the train’s name plate to ride in another train: Rajdhani, Duronto, Vande Bharat and more.</li>
         <li>Tap “Single ride” to join up to four rides, with breaks between them.</li>
       </ul>
       <h3>Shortcuts</h3>
-      <dl>${[['W', 'Window'], ['L', 'Lamp'], ['D', 'Time of day'], ['P', 'Weather'], ['S', 'Speed'], ['T', 'Radio'], ['V', 'Full view'], ['B', 'Ticket book'], ['C', 'Postcard'], ['G', 'Change journey'], ['Space', 'Pull the chain'], ['H', 'Horn'], ['M', 'Mute'], ['R', 'Still view'], ['F', 'Hide the controls']].map(([k, v]) => `<div><dt><kbd>${k}</kbd></dt><dd>${v}</dd></div>`).join('')}</dl>
+      <dl>${[['W', 'Window'], ['L', 'Lamp'], ['D', 'Time of day'], ['P', 'Weather'], ['S', 'Speed'], ['T', 'Radio'], ['Z', 'Zen'], ['V', 'Full view'], ['N', 'Change train'], ['B', 'Ticket book'], ['C', 'Postcard'], ['G', 'Change journey'], ['Space', 'Pull the chain'], ['H', 'Horn'], ['M', 'Mute'], ['R', 'Still view'], ['F', 'Hide the controls']].map(([k, v]) => `<div><dt><kbd>${k}</kbd></dt><dd>${v}</dd></div>`).join('')}</dl>
       <label class="check"><input type="checkbox" id="still" /> Still view: no moving scenery or lightning</label>
       <label class="check"><input type="checkbox" id="light" /> Light picture: softer, and easier on this computer</label>
       ${'Notification' in window && !import.meta.env.VITE_PREVIEW ? '<label class="check"><input type="checkbox" id="notify" /> Tell me when the train comes in, even if I am in another tab</label>' : ''}
@@ -164,7 +184,7 @@ export class Controls {
 
   private bind(help: HTMLDialogElement) {
     const on = (id: string, fn: () => void) => this.$(id).addEventListener('click', fn), s = this.store;
-    on('hot-lamp', this.act.toggleLamp); on('c-lamp', this.act.toggleLamp); on('hot-chain', this.act.pullChain); on('hot-chai', this.act.sip); on('hot-radio', this.act.toggleRadio); on('c-radio', this.act.toggleRadio); on('hot-book', this.act.openBook); on('c-book', this.act.openBook); on('c-lean', this.act.lean); on('seat', this.act.takeSeat);
+    on('hot-lamp', this.act.toggleLamp); on('c-lamp', this.act.toggleLamp); on('hot-chain', this.act.pullChain); on('hot-chai', this.act.sip); on('hot-radio', this.act.toggleRadio); on('c-radio', this.act.toggleRadio); on('hot-book', this.act.openBook); on('c-book', this.act.openBook); on('c-lean', this.act.lean); on('c-zen', this.act.zen); on('c-train', this.act.trains); on('hot-train', this.act.trains); on('seat', this.act.takeSeat);
     on('c-window', this.act.cycleWindow); on('change', this.act.departures); on('c-photo', this.act.postcard); on('legs', () => s.setState({ legs: (s.getState().legs % 4) + 1 }));
     const share = this.$<HTMLDialogElement>('share'); on('s-ride', () => { share.close(); this.act.invite(); }); on('s-view', () => { share.close(); this.act.share(); }); this.$('notify')?.addEventListener('change', (e) => this.act.notify((e.target as HTMLInputElement).checked)); on('c-speed', () => this.cycleSpeed()); on('c-mute', () => s.toggleMute());
     on('board', this.act.board); on('stop', this.act.stopAtNext); on('c-help', () => help.showModal()); this.$('c-share')?.addEventListener('click', () => { const q = s.getState(); this.$('share-p').textContent = q.phase === 'station' ? `The link holds a seat on a ${q.timerDurationMinutes} minute train that leaves ${STATIONS[q.stationIndex].name} in three minutes. Open it anywhere in the world and you both ride past the same fields, and arrive together.` : q.openEnded ? 'You are riding without a timer, so there is no arrival to share. You can still send this view.' : 'The link puts someone in the seat beside you, at this very point on the line. You will arrive together.'; this.$('s-ride').hidden = q.phase !== 'station' && q.openEnded; share.showModal(); });
@@ -173,11 +193,11 @@ export class Controls {
     const pops = [...document.querySelectorAll<HTMLElement>('.pop')], knob = (p: HTMLElement) => document.querySelector<HTMLElement>(`[aria-controls=${p.id}]`)!, open = (which: HTMLElement | null) => pops.forEach((p) => { p.hidden = p !== which; knob(p).setAttribute('aria-expanded', `${p === which}`); if (p === which) { p.style.translate = ''; const r = p.getBoundingClientRect(), off = Math.max(0, 10 - r.left) - Math.max(0, r.right - innerWidth + 10); if (off) p.style.translate = `calc(-50% + ${off}px) 0`; } });
     for (const p of pops) { knob(p).addEventListener('click', () => open(p.hidden ? p : null)); p.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); open(null); knob(p).focus(); } }); }
     window.addEventListener('pointerdown', (e) => { if (!(e.target as HTMLElement).closest('.holder')) open(null); });
-    for (const id of ['c-book', 'c-photo', 'c-share']) this.$(id)?.addEventListener('click', () => open(null));
+    for (const id of ['c-lean', 'c-train', 'c-book', 'c-photo', 'c-share']) this.$(id)?.addEventListener('click', () => open(null));
     this.$('sky-pop').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('button'); if (b?.dataset.sky) s.setState({ rain: b.dataset.sky as RainLevel }); else if (b?.dataset.time === 'now') this.act.clock(); else if (b?.dataset.time) s.setState({ time: b.dataset.time as TimeOfDay, byClock: false }); });
     on('tour', () => { help.close(); if (document.body.classList.contains('leaning')) this.act.lean(); this.guide.start(); });
-    this.$('places').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-route]'); if (!b) return; const r = ROUTES.find((q) => q.id === b.dataset.route)!; if (routeOf(s.getState().stationIndex) !== r) this.act.goTo(r.first); this.act.takeSeat(); });
-    for (const part of ['rain', 'train', 'music'] as const) this.$<HTMLInputElement>(`m-${part}`).addEventListener('input', (e) => s.setState({ mix: { ...s.getState().mix, [part]: +(e.target as HTMLInputElement).value / 100 } }));
+    this.$('places').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-route], [data-just]'); if (!b) return; if ('just' in b.dataset) { this.act.zen(); return; } const r = ROUTES.find((q) => q.id === b.dataset.route)!; if (routeOf(s.getState().stationIndex) !== r) this.act.goTo(r.first); this.act.takeSeat(); });
+    for (const part of ['rain', 'train', 'music', 'voice'] as const) this.$<HTMLInputElement>(`m-${part}`).addEventListener('input', (e) => s.setState({ mix: { ...s.getState().mix, [part]: +(e.target as HTMLInputElement).value / 100 } }));
     const task = this.$<HTMLInputElement>('task'); task.addEventListener('input', () => s.setState({ task: task.value })); task.addEventListener('keydown', (e) => { if (e.key === 'Enter') this.act.board(); });
     this.$<HTMLInputElement>('volume').addEventListener('input', (e) => { s.setState({ volume: +(e.target as HTMLInputElement).value / 100, muted: false }); });
     this.$<HTMLInputElement>('still').addEventListener('change', (e) => s.setReducedMotion((e.target as HTMLInputElement).checked));
@@ -185,13 +205,13 @@ export class Controls {
     const pick = (b: HTMLButtonElement) => { const m = +b.dataset.min!; if (m) s.setTimerDuration(m); s.setState({ openEnded: m === 0 }); };
     picks.forEach((b, i) => { b.addEventListener('click', () => pick(b)); b.addEventListener('keydown', (e) => { const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0; if (d) { e.preventDefault(); const n = picks[(i + d + picks.length) % picks.length]; pick(n); n.focus(); } }); });
     window.addEventListener('keydown', (e) => {
-      const el = e.target as HTMLElement; if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || document.querySelector('dialog[open]') || document.body.classList.contains('opening') || (el instanceof HTMLInputElement && el.type !== 'range')) return;
+      const el = e.target as HTMLElement; if (s.getState().zen) { if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat && (e.key === 'Escape' || e.key.toLowerCase() === 'z')) this.act.zen(); return; } if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || document.querySelector('dialog[open]') || document.body.classList.contains('opening') || (el instanceof HTMLInputElement && el.type !== 'range')) return;
       const key = e.key.toLowerCase();
       if (key === ' ') { if (el.closest('button')) return; e.preventDefault(); this.act.pullChain(); }
       else if (key === 'w') this.act.cycleWindow(); else if (key === 'l') this.act.toggleLamp(); else if (key === 'd') this.act.cycleTime(); else if (key === 'c') this.act.postcard(); else if (key === 'g') { if (s.getState().phase === 'station') this.act.departures(); } else if (key === 's') this.cycleSpeed();
-      else if (key === 'm') s.toggleMute(); else if (key === 'h') this.act.horn(); else if (key === 't') this.act.toggleRadio(); else if (key === 'v') this.act.lean(); else if (key === 'b') this.act.openBook(); else if (key === 'p') this.cycleRain(); else if (key === 'r') s.toggleReducedMotion(); else if (key === '?') help.showModal();
-      else if (key === 'f') { const z = document.body.classList.toggle('zen'); showToast(z ? 'Controls hidden. Press F or Esc to bring them back.' : 'Controls are back'); }
-      else if (key === 'escape') { if (pops.some((q) => !q.hidden)) { open(null); return; } if (document.body.classList.contains('leaning')) this.act.lean(); document.body.classList.remove('zen'); }
+      else if (key === 'm') s.toggleMute(); else if (key === 'h') this.act.horn(); else if (key === 't') this.act.toggleRadio(); else if (key === 'v') this.act.lean(); else if (key === 'z') this.act.zen(); else if (key === 'n') this.act.trains(); else if (key === 'b') this.act.openBook(); else if (key === 'p') this.cycleRain(); else if (key === 'r') s.toggleReducedMotion(); else if (key === '?') help.showModal();
+      else if (key === 'f') { const z = document.body.classList.toggle('bare'); showToast(z ? 'Controls hidden. Press F or Esc to bring them back.' : 'Controls are back'); }
+      else if (key === 'escape') { if (pops.some((q) => !q.hidden)) { open(null); return; } if (document.body.classList.contains('leaning')) this.act.lean(); document.body.classList.remove('bare'); }
     });
     // While riding, the panel steps back until the passenger moves.
     const wake = () => { document.body.classList.remove('settled'); clearTimeout(this.quiet); this.quiet = window.setTimeout(() => { if (this.store.getState().phase !== 'station' && !document.querySelector('#dock :focus-visible, #guide:not([hidden]), .pop:not([hidden])')) document.body.classList.add('settled'); }, 6000); };
@@ -199,6 +219,7 @@ export class Controls {
     wake();
   }
 
+  focusZen() { this.$('c-zen').focus({ preventScroll: true }); }
   private guide = new Guide();
   /** The walk round, for someone who has not seen it. */
   welcomeAboard() { if (!guided()) this.guide.start(); }
@@ -224,7 +245,7 @@ export class Controls {
   place(l: Layout) {
     const put = (id: string, x: number, y: number, w: number, h: number) => { const st = this.$(id).style; st.left = `${x}px`; st.top = `${y}px`; st.width = `${w}px`; st.height = `${h}px`; };
     put('hot-lamp', l.lamp.x, l.lamp.y, l.lamp.w, l.lamp.h); put('hot-chain', l.chain.x, l.chain.y, l.chain.w, l.chain.h); put('hot-chai', l.chai.x - 6, l.chai.y, l.chai.w + 12, l.chai.h);
-    put('hot-radio', l.radio.x, l.radio.y, l.radio.w, l.radio.h); put('hot-book', l.diary.x, l.diary.y, l.diary.w, l.diary.h);
+    put('hot-radio', l.radio.x, l.radio.y, l.radio.w, l.radio.h); put('hot-book', l.diary.x, l.diary.y, l.diary.w, l.diary.h); this.$('hot-train').hidden = !l.plate; if (l.plate) put('hot-train', l.plate.x, l.plate.y, l.plate.w, l.plate.h);
     this.$('dock').style.height = `${l.dock}px`;
   }
 
@@ -240,6 +261,8 @@ export class Controls {
     const p = this.last, here = STATIONS[s.stationIndex], next = STATIONS[nextStationIndex(s.stationIndex)], route = routeOf(s.stationIndex), end = s.stationIndex === route.end - 1;
     const text = (id: string, v: string) => { const e = this.$(id); if (e.textContent !== v) e.textContent = v; };
     const label = (id: string, v: string) => { this.$(id).querySelector('span')!.textContent = v; };
+    const riding = trainFor(s); if (this.dressed !== riding) { this.dressed = riding; dress(riding); this.$('hot-train').setAttribute('aria-label', `You are on the ${trainOf(riding).name}. Change train`); }
+    if (p.zen !== s.zen) { document.body.classList.toggle('zen', s.zen); this.$('dock').inert = this.$('hots').inert = s.zen || document.body.classList.contains('opening'); }
     document.body.dataset.phase = s.phase; document.body.dataset.time = s.time;
     this.$('at-station').hidden = this.$('change').hidden = s.phase !== 'station'; this.$('on-board').hidden = s.phase === 'station';
     if (s.phase === 'station') {
@@ -256,7 +279,7 @@ export class Controls {
       text('heading', s.phase === 'arriving' ? `Arriving at ${next.name}` : s.stopRequested ? `Next stop, ${next.name}` : s.speed === 'idle' ? 'Stopped. Pull the red chain to go on.' : s.task ? s.task : s.openEnded ? 'Riding without a timer' : `${here.name} to ${next.name}`);
       this.$('stop').hidden = s.phase === 'arriving' || s.stopRequested;
     }
-    label('c-window', WINDOW[s.window]); label('c-lamp', s.lamp === 'on' ? 'Lamp on' : 'Lamp off'); label('c-speed', SPEED[s.speed]); label('c-radio', s.radio ? 'Radio on' : 'Radio off');
+    label('c-window', WINDOW[s.window]); label('c-lamp', s.lamp === 'on' ? 'Lamp on' : 'Lamp off'); label('c-speed', SPEED[s.speed]); label('c-train', `Train: ${trainOf(riding).name}`); label('c-radio', s.radio ? 'Radio on' : 'Radio off');
     if (this.skyFor !== route.id) { this.skyFor = route.id; this.$('weathers').innerHTML = route.sky.map((w) => `<button data-sky="${w}">${WEATHER[w]}</button>`).join(''); }
     this.$('c-sky').setAttribute('aria-label', `Weather and light: ${WEATHER[s.rain]}, ${TIME[s.time].toLowerCase()}`);
     document.querySelectorAll<HTMLElement>('#weathers button').forEach((b) => b.setAttribute('aria-pressed', `${b.dataset.sky === s.rain}`)); document.querySelectorAll<HTMLElement>('#hours button').forEach((b) => b.setAttribute('aria-pressed', `${s.byClock ? b.dataset.time === 'now' : b.dataset.time === s.time}`));
@@ -268,7 +291,7 @@ export class Controls {
     const halted = s.phase === 'riding' && s.speed === 'idle'; this.$('hot-chain').setAttribute('aria-label', halted ? 'Pull the chain to go on' : 'Pull the chain to stop the train'); this.$('hot-chain').dataset.tip = halted ? 'Pull to go on' : 'Pull to stop the train';
     if (p.muted !== s.muted) { this.$('c-sound').innerHTML = `${s.muted ? ICONS.muted : ICONS.sound}<span>${s.muted ? 'Muted' : 'Sound'}</span>`; this.$('c-sound').setAttribute('aria-label', s.muted ? 'Sound levels, muted' : 'Sound levels'); this.$('c-mute').textContent = s.muted ? 'Turn sound on' : 'Mute everything'; }
     this.$<HTMLInputElement>('volume').value = `${Math.round(s.volume * 100)}`; this.$<HTMLInputElement>('still').checked = s.reducedMotion;
-    for (const part of ['rain', 'train', 'music'] as const) this.$<HTMLInputElement>(`m-${part}`).value = `${Math.round(s.mix[part] * 100)}`;
+    for (const part of ['rain', 'train', 'music', 'voice'] as const) this.$<HTMLInputElement>(`m-${part}`).value = `${Math.round(s.mix[part] * 100)}`;
     const n = route.end - route.first - 1, at = end && s.phase !== 'station' ? 100 * (1 - this.progress(s)) : ((s.stationIndex - route.first + this.progress(s)) / n) * 100;
     if (this.drawn !== route.id) {
       this.drawn = route.id; document.querySelectorAll('#line b').forEach((b) => b.remove());

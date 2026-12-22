@@ -10,7 +10,9 @@ const DEFAULT_LIVE_URL = process.env.MONSOON_LIVE_URL || 'https://monsoon-window
 
 const WEATHERS = ['easing', 'steady', 'downpour', 'clear', 'fog', 'snow', 'bright', 'dust'];
 /** The first station of each railway. */
-const JOURNEYS = { konkan: 0, nilgiri: 13, pamban: 21, desert: 27, kashmir: 36 };
+const JOURNEYS = { konkan: 0, nilgiri: 13, pamban: 21, desert: 27, kashmir: 36, rajdhani: 45, ganga: 54, darjeeling: 63, deccan: 71 };
+/** Each journey has a usual train; any of these can run there instead. */
+const TRAINS = ['express', 'rajdhani', 'duronto', 'shatabdi', 'vande', 'queen', 'palace', 'toy'];
 
 function buildPresetHash(args = {}) {
   const w = ['closed', 'half', 'open'].includes(String(args.window)) ? String(args.window) : 'open';
@@ -24,7 +26,8 @@ function buildPresetHash(args = {}) {
   const p = WEATHERS.includes(String(args.rain)) ? `&p=${String(args.rain)}` : '';
   const r = typeof args.radio === 'boolean' ? `&r=${args.radio ? 1 : 0}` : '';
   const a = Object.hasOwn(JOURNEYS, String(args.journey)) ? `&a=${JOURNEYS[String(args.journey)]}` : '';
-  return `#w=${w}&l=${l}&s=${s}&m=${m}&v=${v}&rm=${rm}&t=${t}${d}${p}${r}${a}`;
+  const tr = TRAINS.includes(String(args.train)) ? `&tr=${String(args.train)}` : '';
+  return `#w=${w}&l=${l}&s=${s}&m=${m}&v=${v}&rm=${rm}&t=${t}${d}${p}${r}${tr}${a}`;
 }
 
 function buildMcpAppHtml(targetUrl) {
@@ -98,7 +101,8 @@ function handleMessage(msg) {
                   speed: { type: 'string', enum: ['idle', 'cruising', 'express'] },
                   time: { type: 'string', enum: ['dawn', 'day', 'dusk', 'night'], description: 'Time of day outside' },
                   rain: { type: 'string', enum: WEATHERS, description: 'The weather: light rain, steady rain, downpour, clear sky, fog, snowfall, sun on snow, or dust storm. Snow is only in Kashmir and dust only in the desert; a railway without the weather you ask for shows its usual one' },
-                  journey: { type: 'string', enum: Object.keys(JOURNEYS), description: 'Which railway to ride: the Konkan coast, the Nilgiri hills, the Pamban sea bridge, the Rajasthan desert, or the Kashmir valley' },
+                  journey: { type: 'string', enum: Object.keys(JOURNEYS), description: 'Which railway to ride: the Konkan coast, the Nilgiri hills, the Pamban sea bridge, the Rajasthan desert, the Kashmir valley, Delhi to Mumbai, Howrah to Delhi by Varanasi, the Darjeeling toy train, or Mumbai to Pune' },
+                  train: { type: 'string', enum: TRAINS, description: 'Which train to sit in: it sets the colours of the seat, curtains and ticket' },
                   radio: { type: 'boolean', description: 'Play the radio: flute and santoor over a drone' },
                   timerMinutes: { type: 'number' },
                 },
@@ -122,7 +126,8 @@ function handleMessage(msg) {
                   speed: { type: 'string', enum: ['idle', 'cruising', 'express'] },
                   time: { type: 'string', enum: ['dawn', 'day', 'dusk', 'night'], description: 'Time of day outside' },
                   rain: { type: 'string', enum: WEATHERS, description: 'The weather: light rain, steady rain, downpour, clear sky, fog, snowfall, sun on snow, or dust storm. Snow is only in Kashmir and dust only in the desert; a railway without the weather you ask for shows its usual one' },
-                  journey: { type: 'string', enum: Object.keys(JOURNEYS), description: 'Which railway to ride: the Konkan coast, the Nilgiri hills, the Pamban sea bridge, the Rajasthan desert, or the Kashmir valley' },
+                  journey: { type: 'string', enum: Object.keys(JOURNEYS), description: 'Which railway to ride: the Konkan coast, the Nilgiri hills, the Pamban sea bridge, the Rajasthan desert, the Kashmir valley, Delhi to Mumbai, Howrah to Delhi by Varanasi, the Darjeeling toy train, or Mumbai to Pune' },
+                  train: { type: 'string', enum: TRAINS, description: 'Which train to sit in: it sets the colours of the seat, curtains and ticket' },
                   radio: { type: 'boolean', description: 'Play the radio: flute and santoor over a drone' },
                   timerMinutes: { type: 'number' },
                 },

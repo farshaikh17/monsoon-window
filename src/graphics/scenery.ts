@@ -16,11 +16,14 @@ const of = (list: string[], i: number) => list[((i % list.length) + list.length)
 const LAND: Record<Land, { wood: string[]; palm: string[]; tree: string[]; home: string[]; shrine: string; verge: string[] }> = {
   konkan: { wood: ['mango', 'rain', 'neem'], palm: ['palm0', 'palm1', 'palm2'], tree: ['mango', 'young', 'rain', 'gulmohar', 'neem'], home: ['house0', 'house1', 'house3'], shrine: 'temple', verge: ['banana', 'bamboo', 'heliconia', 'bush'] },
   goa: { wood: ['mango', 'rain', 'palm1'], palm: ['palm0', 'palm1', 'palm2'], tree: ['gulmohar', 'mango', 'young'], home: ['house2', 'house3', 'house1', 'house0'], shrine: 'church', verge: ['banana', 'heliconia', 'bush'] },
-  jungle: { wood: ['rain', 'mango', 'neem', 'bamboo'], palm: ['areca', 'areca', 'palm2'], tree: ['mango', 'rain', 'bamboo', 'young'], home: ['house1', 'house0'], shrine: 'temple', verge: ['bamboo', 'banana', 'heliconia', 'bush'] },
+  jungle: { wood: ['rain', 'mango', 'young', 'bamboo'], palm: ['areca'], tree: ['mango', 'rain', 'bamboo', 'young'], home: ['house1', 'house0'], shrine: 'temple', verge: ['bamboo', 'banana', 'heliconia', 'bush'] },
   tea: { wood: ['oak', 'euca', 'oak'], palm: ['euca'], tree: ['oak', 'euca', 'oak', 'young'], home: ['house1', 'house0', 'house3'], shrine: 'church', verge: ['heliconia', 'bush'] },
   plain: { wood: ['neem', 'palmyra', 'young'], palm: ['palmyra'], tree: ['neem', 'rain', 'palmyra'], home: ['house2', 'house0', 'house3'], shrine: 'gopuram', verge: ['bush', 'banana'] },
   coast: { wood: ['casuarina', 'palmyra', 'palm2'], palm: ['palm0', 'palmyra', 'palm2'], tree: ['casuarina', 'neem'], home: ['house2', 'house1'], shrine: 'gopuram', verge: ['bush'] },
   desert: { wood: ['khejri'], palm: ['khejri'], tree: ['khejri', 'neem', 'khejri'], home: ['hut', 'haveli0', 'hut', 'hut', 'haveli1'], shrine: 'chhatri', verge: ['bush'] },
+  north: { wood: ['neem', 'mango', 'young', 'neem'], palm: ['palm2'], tree: ['neem', 'mango', 'young', 'palm2'], home: ['flat0', 'flat1', 'flat2', 'flat3'], shrine: 'shikhara', verge: ['bush', 'banana', 'bush'] },
+  city: { wood: ['block0', 'block1', 'block2', 'mango'], palm: ['palm2'], tree: ['mango', 'neem', 'young'], home: ['flat0', 'block1', 'flat2', 'flat1'], shrine: 'shikhara', verge: ['banana', 'bush'] },
+  hima: { wood: ['deodar', 'oak', 'deodar'], palm: ['deodar'], tree: ['deodar', 'oak', 'deodar', 'young'], home: ['tin0', 'tin1', 'tin2'], shrine: 'gompa', verge: ['bush', 'bamboo'] },
   vale: { wood: ['deodar', 'poplar', 'deodar', 'willow'], palm: ['poplar'], tree: ['chinar', 'apple', 'willow', 'apple'], home: ['chalet0', 'chalet1', 'chalet2'], shrine: 'khanqah', verge: ['bush', 'apple'] },
 };
 /** The desert is mostly empty, and what is there stands well apart. */
@@ -30,24 +33,30 @@ const DRY: Pick[] = [
   (n, v, L, i) => (n < v * 0.16 ? home(L, i) : n > 0.93 ? tree(L, i) : n > 0.83 ? 'camel' : n > 0.62 ? 'bush' : null), (n, _v, L, i) => (n > 0.97 ? tree(L, i) : n > 0.91 ? 'buffalo' : n > 0.8 ? 'bush' : n < 0.3 ? 'grass' : null),
   (n) => (n < 0.12 ? 'bush' : n < 0.36 ? 'grass' : null), (n) => (n < 0.03 ? 'bush' : n < 0.26 ? 'grass' : null), (n) => (n < 0.2 ? 'grass' : null),
 ];
-/** Forts that can be seen from the platform. */
-const FORTS: Record<number, number> = { 27: 1.15, 33: 0.7, 35: 1 };
+/** In the city there is always a building behind the building. */
+const TOWN: Pick[] = [
+  (n, _v, L, i) => (n < 0.8 ? wood(L, i) : null), (n, _v, L, i) => (n < 0.62 ? of(['block1', 'block0', 'block2'], i) : n < 0.8 ? tree(L, i) : null), (n, v, L, i) => (n < 0.3 + v * 0.3 ? home(L, i) : n > 0.72 ? tree(L, i) : null),
+  (n, v, L, i) => (n < 0.18 + v * 0.34 ? of(['flat0', 'flat2', 'flat1'], i) : n < 0.24 + v * 0.36 ? 'shikhara' : n > 0.74 ? tree(L, i) : n > 0.6 ? verge(L, i) : null), (n, v, L, i) => (n < 0.1 + v * 0.26 ? of(['flat1', 'flat0', 'flat2'], i) : n < 0.2 + v * 0.3 ? 'washing' : n > 0.86 ? tree(L, i) : n > 0.7 ? verge(L, i) : null),
+  (n, _v, L, i) => (n > 0.94 ? tree(L, i) : n > 0.82 ? verge(L, i) : n < 0.04 ? 'cow' : null), (n) => (n < 0.12 ? 'bush' : n < 0.32 ? 'grass' : null), (n) => (n < 0.05 ? 'bush' : n < 0.4 ? 'grass' : null), (n) => (n < 0.45 ? 'grass' : null),
+];
+/** Famous things that can be seen from the platform: what, how far along, how far out, and its size. */
+const SIGHTS: Record<number, [string, number, number, number]> = { 27: ['fort', 34, 230, 1.15], 33: ['fort', 34, 230, 0.7], 35: ['fort', 34, 230, 1], 45: ['tomb', 30, 170, 1.1], 62: ['tomb', 30, 170, 1.1], 54: ['bridge', 18, 190, 1.15], 71: ['terminus', 26, 118, 0.9] };
 const palm = (L: Leg, i: number) => of(LAND[L.land].palm, i), wood = (L: Leg, i: number) => of(LAND[L.land].wood, i), tree = (L: Leg, i: number) => of(LAND[L.land].tree, i), home = (L: Leg, i: number) => of(LAND[L.land].home, i), verge = (L: Leg, i: number) => of(LAND[L.land].verge, i);
-const farm = (L: Leg) => L.land !== 'jungle' && L.land !== 'coast' && L.land !== 'desert';
+const farm = (L: Leg) => L.land !== 'jungle' && L.land !== 'coast' && L.land !== 'desert' && L.land !== 'city';
 
 const LANES: Lane[] = [
   { z: 215, gap: 8, jitter: 26, scale: 1.25, pick: (n, _v, L, i) => (n < L.palms * 0.5 ? palm(L, i) : n < (L.land === 'tea' ? 0.35 : 0.95) ? wood(L, i) : null) },
   { z: 140, gap: 11, jitter: 26, scale: 1.1, pick: (n, v, L, i) => (n < 0.05 + L.palms * 0.4 ? palm(L, i) : n < 0.1 + L.palms * 0.4 + v * 0.2 ? home(L, i) : n < (L.land === 'tea' ? 0.34 : 0.84) ? wood(L, i) : null) },
   { z: 92, gap: 15, jitter: 20, pick: (n, v, L, i) => (n < 0.05 + v * 0.34 ? home(L, i) : n < 0.17 + L.palms * 0.45 ? palm(L, i) : n < (L.land === 'jungle' ? 0.95 : 0.66) ? tree(L, i) : null) },
   { z: 58, gap: 19, jitter: 14, sway: 0.3, pick: (n, v, L, i) => (n < v * 0.36 ? home(L, i) : n < v * 0.4 ? LAND[L.land].shrine : n < 0.2 + L.palms * 0.36 ? palm(L, i) : n > (L.land === 'jungle' ? 0.45 : 0.82) ? tree(L, i) : n > 0.7 ? verge(L, i) : null) },
-  { z: 37, gap: 21, jitter: 9, sway: 0.35, pick: (n, v, L, i) => (n < v * 0.3 ? home(L, i) : n < v * 0.36 ? 'washing' : n < 0.12 + L.palms * 0.28 ? palm(L, i) : n > 0.9 ? tree(L, i) : n > 0.83 && farm(L) ? (L.land === 'tea' ? 'lady2' : 'planters') : n > 0.77 && farm(L) ? (i & 1 ? 'cow' : 'buffalo') : n > (L.land === 'jungle' ? 0.45 : 0.7) ? verge(L, i) : null) },
+  { z: 37, gap: 21, jitter: 9, sway: 0.35, pick: (n, v, L, i) => (n < v * 0.3 ? home(L, i) : n < v * (L.land === 'hima' ? 0.5 : 0.36) ? 'washing' : n < 0.12 + L.palms * 0.28 ? palm(L, i) : n > 0.9 ? tree(L, i) : n > 0.83 && farm(L) ? (L.land === 'tea' ? 'lady2' : 'planters') : n > 0.77 && farm(L) ? (i & 1 ? 'cow' : 'buffalo') : n > (L.land === 'jungle' ? 0.45 : 0.7) ? verge(L, i) : null) },
   { z: 22.5, gap: 12, jitter: 3, sway: 0.3, pick: (n, _v, L, i) => (n < 0.03 + L.palms * 0.13 ? palm(L, i) : n > 0.94 ? tree(L, i) : n > (L.land === 'jungle' ? 0.6 : 0.88) ? verge(L, i) : n > 0.79 && farm(L) ? (L.land === 'tea' ? of(['lady0', 'lady1', 'gent1'], i) : 'egret') : n > 0.75 && farm(L) ? 'planters' : null) },
   { z: 12, gap: 5.6, jitter: 3, sway: 0.14, pick: (n, _v, L, i) => (n < (L.land === 'jungle' ? 0.5 : 0.13) ? (n < 0.045 ? verge(L, i) : 'bush') : n < 0.42 && L.land !== 'tea' ? 'grass' : null) },
   { z: 8.6, gap: 3.1, jitter: 1.8, sway: 0.12, pick: (n, _v, L) => (n < 0.05 ? 'bush' : n < 0.62 - (L.land === 'coast' ? 0.3 : 0) ? 'grass' : null) },
   { z: 6.2, gap: 1.25, jitter: 0.9, sway: 0.12, pick: (n, _v, L) => (n < 0.7 - (L.land === 'coast' ? 0.45 : 0) ? 'grass' : null) },
 ];
 /** Things that stand firm in the wind, and those with a wide foot. */
-const FIRM = /^(house|hut|haveli|chalet|chhatri|khanqah|fort|camel|temple|church|gopuram|buffalo|cow|lady|gent|planters|egret|pole)/, SMALL = /^(egret|planters|camel|lady|gent|grass|heliconia|washing)/;
+const FIRM = /^(house|flat|block|tin|gompa|shikhara|tomb|bridge|ghats|terminus|hut|haveli|chalet|chhatri|khanqah|fort|camel|temple|church|gopuram|buffalo|cow|lady|gent|planters|egret|pole)/, SMALL = /^(egret|planters|camel|lady|gent|grass|heliconia|washing)/;
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -75,8 +84,13 @@ export function collectScenery(out: Float32Array, line: Line, cam: number, eye: 
   const gates = line.crossings(cam - 90, cam + 90), nearGate = (x: number, z: number) => z < 24 && gates.some((g) => Math.abs(x - g) < 7);
   const foot = -eye - 0.12;
 
-  for (const s of line.stations) if (FORTS[s.index] && Math.abs(s.x + 34 - cam) < 230 * reach + 60) { put('fort', s.x + 34, foot - 1, 230, 0, 0, FORTS[s.index]); light(s.x + 30, foot + 16, 229, 30, air.glow * 0.35); }
+  const sight = (name: string, x: number, z: number, k: number) => { const s = sprites[name]; if (!s || Math.abs(x - cam) > z * reach + s.w * 0.6) return; put(name, x, foot - 0.6, z, 0, 0, k); light(x, foot + s.h * 0.4, z - 1, s.h * 1.1, air.glow * 0.35); if (name === 'ghats') for (let i = 0; i < 26; i++) light(x + (hash(i) - 0.5) * 112, foot + 0.6 + hash(i * 3) * 3, z - 2, 3.4, air.glow * (0.4 + 0.4 * hash(i * 7 + Math.floor(air.t * 3)))); };
+  const famous: [string, number, number, number][] = line.stations.filter((s) => SIGHTS[s.index]).map((s) => { const [name, dx, z, k] = SIGHTS[s.index]; return [name, s.x + dx, z, k]; });
+  if (leg.sight) { const g = leg.sight, k0 = Math.floor((cam - line.origin) / leg.cycle); for (const k of [k0 - 1, k0, k0 + 1]) if (k >= 0 && line.feature('river', line.origin + k * leg.cycle + (leg.river?.from ?? 0) + 1, line.origin + k * leg.cycle + (leg.river?.to ?? 1))) famous.push([g.name, line.origin + k * leg.cycle + g.at, g.z, 1]); }
   LANES.forEach((lane, li) => {
+    // each famous thing stands among the trees at its own distance
+    for (const [name, x, z, k] of famous) if (z > lane.z && (li === 0 || z <= LANES[li - 1].z)) sight(name, x, z, k);
+    const hides = (x: number, z: number) => famous.some(([name, fx, fz, k]) => z < fz && z > 26 && Math.abs(x - (cam + ((fx - cam) * z) / fz)) < ((sprites[name]?.w ?? 0) * k * 0.5 * z) / fz + 3);
     if (eye > 9 && lane.z < 9) return; // far below the viaduct, out of sight
     if (coast && lane.z > 38) return; // out there is the sea
     const half = (lane.z + lane.jitter) * reach + 14;
@@ -89,16 +103,17 @@ export function collectScenery(out: Float32Array, line: Line, cam: number, eye: 
       const x = (i + (b - 0.5) * 0.9) * lane.gap;
       if (onRiver(x, z)) { if ((li === 3 || (li === 4 && leg.land === 'vale')) && a > (leg.land === 'vale' ? 0.66 : 0.8) && leg.land !== 'tea' && leg.land !== 'desert') { put(a > 0.9 ? 'vallam' : 'boat', x, foot + Math.sin(air.t + i) * 0.08, z, a, 0.03, i & 1 ? 1 : -1); } continue; }
       const village = smooth(0.42, 0.62, hash(Math.floor(x / 170))) * leg.villages * 1.4;
-      const name = (leg.land === 'desert' ? DRY[li] : lane.pick)(a, village, leg, i);
-      if (!name || !sprites[name] || (air.snow && (/^(planters|washing|cow|heliconia)/.test(name) || (name === 'grass' && a > 0.2))) || (nearStation(x, z) && z < 28) || nearGate(x, z) || (onRoad(x, 14) && z > 13.8 && z < 21.6)) continue;
+      const name = (leg.land === 'desert' ? DRY[li] : leg.land === 'city' ? TOWN[li] : lane.pick)(a, village, leg, i);
+      if (!name || !sprites[name] || (famous.length > 0 && hides(x, z) && !/^(bush|grass|cow|buffalo|planters|egret|lady|gent|heliconia)/.test(name)) || (air.snow && (/^(planters|washing|cow|heliconia)/.test(name) || (name === 'grass' && a > 0.2))) || (nearStation(x, z) && z < 28) || nearGate(x, z) || (onRoad(x, 14) && z > 13.8 && z < 21.6)) continue;
       const k = (lane.scale ?? 1) * (name === 'grass' ? 0.45 + b * 0.55 : /^(lady|gent|cow|buffalo|planters)/.test(name) ? 0.92 + b * 0.1 : 0.82 + b * 0.4), s = sprites[name], turn = i & 1 && name !== 'washing' ? -1 : 1;
       if (z < 110 && name !== 'grass') shadow(x, foot, z, s.w * k * (SMALL.test(name) ? 0.9 : FIRM.test(name) ? 1.12 : 0.95), SMALL.test(name) ? 0.3 : 0.5);
       put(name, x, foot, z, b, FIRM.test(name) ? 0 : lane.sway ?? 0.5, k * turn);
+      if (/^(flat|tin)/.test(name) && z < 110) light(x + s.w * 0.12 * k * turn, foot + s.h * 0.3 * k, z - 0.1, 6, air.glow * 0.6);
       if (name.startsWith('house') && z < 150) for (const [wx, g] of [[-0.042, 0.55], [0.13, 0.4], [0.308, 0.55]]) light(x + s.w * wx * k * turn, foot + s.h * 0.29 * k, z - 0.1, 5.5, air.glow * g);
-      if (name === 'temple' || name === 'church' || name === 'gopuram') light(x, foot + 1.3, z - 0.1, 5, air.glow);
+      if (name === 'temple' || name === 'church' || name === 'gopuram' || name === 'shikhara' || name === 'gompa') light(x, foot + 1.3, z - 0.1, 5, air.glow);
     }
     // Mist lies in front of the wood behind it, drifting slowly.
-    const mist = air.mist * (leg.land === 'tea' ? 1.5 : leg.land === 'jungle' ? 1.25 : 1);
+    const mist = air.mist * (leg.land === 'tea' || leg.land === 'hima' ? 1.5 : leg.land === 'jungle' ? 1.25 : leg.land === 'city' ? 0.6 : 1);
     if (li < 5 && mist > 0.02 && leg.land !== 'desert') {
       const gap = lane.z * 0.62, drift = air.t * (0.35 + li * 0.08), reachM = half + gap;
       for (let i = Math.floor((cam - drift - reachM) / gap); i <= Math.ceil((cam - drift + reachM) / gap); i++) {
@@ -160,7 +175,7 @@ export function collectScenery(out: Float32Array, line: Line, cam: number, eye: 
 
   for (const st of line.stations) {
     if (Math.abs(st.x - cam) > 190) continue;
-    const base = -PLATFORM_DROP, board = boards[st.index] ?? 'board0', small = leg.land === 'tea' || leg.land === 'jungle';
+    const base = -PLATFORM_DROP, board = boards[st.index] ?? 'board0', small = leg.land === 'tea' || leg.land === 'jungle' || leg.land === 'hima';
     const pace = (seed: number, range: number) => { const u = (air.t * 0.55 + seed) % (range * 2); return u < range ? [u, 1] : [range * 2 - u, -1]; };
     // name, along the platform, out from the window, facing and size
     const things: [string, number, number, number][] = [];
@@ -172,7 +187,8 @@ export function collectScenery(out: Float32Array, line: Line, cam: number, eye: 
     things.push(['lady2', air.calm ? -5.6 : -17 + w1[0], 6.6, w1[1]], ['gent0', air.calm ? 14 : 24 - w2[0], 7.2, -w2[1]]);
     // The chai seller comes along the train to your window, and stays while you do.
     const come = air.calm ? 1 : smooth(3, 13, air.halt); things.push(['seller', -11 + come * 12.6, 3.7 + (1 - come) * 0.7, 1]);
-    things.push([board, -1.6, 7.0, 1], [board, 56, 7.2, 1], [board, -58, 7.2, 1]);
+    // In a phone's narrow window the name stands further back and in the middle, clear of the curtains.
+    const slim = Math.max(0, Math.min(1, (0.95 - reach) / 0.35)); things.push([board, -1.6 + slim * 1.25, 7.0 + slim * 2.6, 1], [board, 56, 7.2, 1], [board, -58, 7.2, 1]);
     things.sort((a, b) => b[2] - a[2]);
     for (const [name, dx, z, size] of things) {
       const x = st.x + dx, out = z > 10; if (Math.abs(x - cam) > z * reach + 16) continue;
@@ -184,7 +200,7 @@ export function collectScenery(out: Float32Array, line: Line, cam: number, eye: 
     }
   }
   // Masts carry the overhead line; none inside a tunnel, and none in the hills.
-  if (leg.land === 'jungle' || leg.land === 'tea' || leg.land === 'desert') return n;
+  if (leg.land === 'jungle' || leg.land === 'tea' || leg.land === 'desert' || leg.land === 'hima') return n;
   const half = 4.9 * reach + 4;
   for (let i = Math.floor((cam - half) / 54); i <= Math.ceil((cam + half) / 54); i++) {
     const x = i * 54 + 27; const t = line.feature('tunnel', x - 4, x + 4);

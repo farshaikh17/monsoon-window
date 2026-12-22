@@ -4,12 +4,13 @@ import { head, man, sari, SKIN, strand, volume } from './folk';
 
 type Ctx = CanvasRenderingContext2D;
 type P = [number, number];
-const rgb = (c: number[], k = 1) => `rgb(${Math.min(255, c[0] * k) | 0},${Math.min(255, c[1] * k) | 0},${Math.min(255, c[2] * k) | 0})`;
-const shape = (c: Ctx, w: number, h: number, pts: P[], fill: string | CanvasGradient) => { c.fillStyle = fill; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x * w, y * h) : c.moveTo(x * w, y * h))); c.closePath(); c.fill(); };
+export const rgb = (c: number[], k = 1) => `rgb(${Math.min(255, c[0] * k) | 0},${Math.min(255, c[1] * k) | 0},${Math.min(255, c[2] * k) | 0})`;
+export const shape = (c: Ctx, w: number, h: number, pts: P[], fill: string | CanvasGradient) => { c.fillStyle = fill; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x * w, y * h) : c.moveTo(x * w, y * h))); c.closePath(); c.fill(); };
 /** Left side in shade, right side in the sun. */
-const across = (c: Ctx, w: number, col: number[], a = 0.62, b = 1.06) => { const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, rgb(col, a)); g.addColorStop(0.5, rgb(col, (a + b) / 2)); g.addColorStop(1, rgb(col, b)); return g; };
-const arch = (c: Ctx, x: number, y: number, ww: number, hh: number, fill: string) => { c.fillStyle = fill; c.beginPath(); c.moveTo(x, y + hh); c.lineTo(x, y + hh * 0.42); c.quadraticCurveTo(x + ww * 0.08, y + hh * 0.12, x + ww / 2, y); c.quadraticCurveTo(x + ww * 0.92, y + hh * 0.12, x + ww, y + hh * 0.42); c.lineTo(x + ww, y + hh); c.fill(); };
-const SAND = [198, 158, 98], ROSE = [176, 98, 70], GLOW = 'rgb(255,206,118)';
+export const across = (c: Ctx, w: number, col: number[], a = 0.62, b = 1.06) => { const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, rgb(col, a)); g.addColorStop(0.5, rgb(col, (a + b) / 2)); g.addColorStop(1, rgb(col, b)); return g; };
+export const arch = (c: Ctx, x: number, y: number, ww: number, hh: number, fill: string) => { c.fillStyle = fill; c.beginPath(); c.moveTo(x, y + hh); c.lineTo(x, y + hh * 0.42); c.quadraticCurveTo(x + ww * 0.08, y + hh * 0.12, x + ww / 2, y); c.quadraticCurveTo(x + ww * 0.92, y + hh * 0.12, x + ww, y + hh * 0.42); c.lineTo(x + ww, y + hh); c.fill(); };
+const SAND = [198, 158, 98], ROSE = [176, 98, 70];
+export const GLOW = 'rgb(255,206,118)';
 
 export function northern(px: number): Record<string, Painter> {
   const z = 1.55 * px;
@@ -99,7 +100,7 @@ const pheran = (col: string, trim: string, woman: string | null): Painter => (c,
   c.fillStyle = s; c.fillRect(x - 0.016 * h, 0.2 * h, 0.032 * h, 0.06 * h); head(c, h, x, 0.18, s, 'man', 0.052); if (woman) { c.fillStyle = woman; c.beginPath(); c.moveTo(x + 0.035 * h, 0.14 * h); c.bezierCurveTo(x + 0.01 * h, 0.1 * h, x - 0.07 * h, 0.11 * h, x - 0.065 * h, 0.2 * h); c.lineTo(x - 0.085 * h, 0.36 * h); c.lineTo(x + 0.03 * h, 0.3 * h); c.lineTo(x - 0.005 * h, 0.22 * h); c.quadraticCurveTo(x - 0.02 * h, 0.16 * h, x + 0.035 * h, 0.14 * h); c.fill(); } else { c.fillStyle = trim; c.beginPath(); c.ellipse(x, 0.14 * h, 0.05 * h, 0.026 * h, 0, 0, 7); c.fill(); } volume(c, w, h, 0.8);
 };
 /** A tall valley house: brick and timber under a steep tin roof. */
-const chalet = (roof: number[], wall: number[]): Painter => (c, w, h, r) => {
+export const chalet = (roof: number[], wall: number[]): Painter => (c, w, h, r) => {
   c.fillStyle = 'rgb(96,92,86)'; c.fillRect(w * 0.12, h * 0.9, w * 0.76, h * 0.1); c.fillStyle = across(c, w, wall, 0.6, 1); c.fillRect(w * 0.12, h * 0.42, w * 0.76, h * 0.5); for (let j = 0; j < 22; j++) { c.fillStyle = `rgba(40,16,10,${0.1 + r() * 0.08})`; c.fillRect(w * 0.12, h * (0.43 + j * 0.022), w * 0.76, h * 0.003); }
   c.fillStyle = 'rgb(76,52,36)'; for (const y of [0.42, 0.655, 0.895]) c.fillRect(w * 0.11, h * y, w * 0.78, h * 0.02); for (const x of [0.12, 0.37, 0.61, 0.865]) c.fillRect(w * x, h * 0.42, w * 0.014, h * 0.48);
   for (const y of [0.48, 0.72]) for (const x of [0.18, 0.43, 0.68]) { if (y > 0.6 && x === 0.43) { c.fillStyle = 'rgb(58,38,28)'; c.fillRect(w * 0.44, h * 0.71, w * 0.12, h * 0.19); continue; } c.fillStyle = 'rgb(206,198,180)'; c.fillRect(w * (x - 0.008), h * (y - 0.012), w * 0.146, h * 0.144); c.fillStyle = GLOW; c.fillRect(w * x, h * y, w * 0.13, h * 0.12); c.fillStyle = 'rgb(70,46,32)'; for (const k of [0.33, 0.66]) c.fillRect(w * (x + 0.13 * k - 0.002), h * y, w * 0.005, h * 0.12); c.fillRect(w * x, h * (y + 0.056), w * 0.13, h * 0.007); }
@@ -124,7 +125,7 @@ const houseboat: Painter = (c, w, h) => {
 
 export const DESERT: Record<string, Painter> = {
   hut, haveli0: haveli(SAND), haveli1: haveli(ROSE), chhatri, fort, camel, goats: flock([164, 142, 118], [104, 78, 58], false),
-  lady0: bearer('rgb(196,42,58)', 'rgb(208,150,40)', 'rgb(206,188,120)'), lady1: bearer('rgb(38,110,116)', 'rgb(190,48,92)', 'rgb(206,170,70)'), lady2: bearer('rgb(190,112,34)', 'rgb(132,42,92)', 'rgb(206,196,170)'), gent0: turbaned('rgb(196,44,40)'), gent1: turbaned('rgb(206,158,40)'),
+  lady0: bearer('rgb(196,42,58)', 'rgb(208,150,40)', 'rgb(206,188,120)'), lady1: bearer('rgb(38,110,116)', 'rgb(190,48,92)', 'rgb(206,170,70)'), lady2: bearer('rgb(190,112,34)', 'rgb(132,42,92)', 'rgb(206,196,170)'), gent0: turbaned('rgb(196,44,40)'), gent1: turbaned('rgb(206,158,40)'), gent2: turbaned('rgb(214,206,190)'),
 };
 export const VALE: Record<string, Painter> = {
   chalet0: chalet([148, 62, 52], [156, 92, 68]), chalet1: chalet([66, 104, 98], [178, 154, 122]), chalet2: chalet([116, 122, 128], [140, 84, 62]), khanqah, sheep: flock([206, 198, 182], [70, 58, 50], true), shikara, houseboat,

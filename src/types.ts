@@ -1,3 +1,4 @@
+import type { TrainId } from './journey/trains';
 export type WindowState = 'closed' | 'half' | 'open';
 export type LampState = 'off' | 'on';
 export type TrainSpeed = 'idle' | 'cruising' | 'express';
@@ -6,7 +7,7 @@ export type TimeOfDay = 'dawn' | 'day' | 'dusk' | 'night';
 export type RainLevel = 'easing' | 'steady' | 'downpour' | 'clear' | 'fog' | 'snow' | 'bright' | 'dust';
 export const WEATHERS: RainLevel[] = ['easing', 'steady', 'downpour', 'clear', 'fog', 'snow', 'bright', 'dust'];
 /** Balance between the parts of the sound, each 0 to 1. */
-export interface Mix { rain: number; train: number; music: number }
+export interface Mix { rain: number; train: number; music: number; voice: number }
 /** station: standing at a platform. riding: under way. arriving: slowing into the next station. */
 export type RidePhase = 'station' | 'riding' | 'arriving';
 
@@ -42,6 +43,10 @@ export interface CompartmentState {
   byClock: boolean;
   /** Seconds until a train shared with someone leaves; 0 when there is none. */
   departsIn: number;
+  /** The train the passenger chose; empty follows the journey. */
+  train: TrainId | '';
+  /** Only the window: no controls, no horns, nobody calling. */
+  zen: boolean;
 }
 
 export const defaultState: CompartmentState = {
@@ -51,7 +56,7 @@ export const defaultState: CompartmentState = {
   time: 'day',
   rain: 'steady',
   radio: false,
-  mix: { rain: 0.8, train: 0.7, music: 0.6 },
+  mix: { rain: 0.8, train: 0.7, music: 0.6, voice: 0.7 },
   task: '',
   muted: false,
   volume: 0.75,
@@ -68,6 +73,8 @@ export const defaultState: CompartmentState = {
   legs: 1,
   byClock: false,
   departsIn: 0,
+  train: '',
+  zen: false,
 };
 
 export type StateListener = (state: CompartmentState) => void;

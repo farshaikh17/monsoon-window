@@ -1,8 +1,11 @@
+import type { Train } from '../journey/trains';
+
+const tint = (c: number[], k = 1, lift = 0) => `rgb(${c.map((v) => Math.min(255, Math.max(0, v * k + lift)) | 0).join(',')})`;
 /** The inside of the compartment, painted flat; the shader lights it. */
 export interface Rect { x: number; y: number; w: number; h: number; }
 export interface Layout {
   w: number; h: number; portrait: boolean; dock: number;
-  win: Rect; lamp: Rect; chain: Rect; chai: Rect; radio: Rect; diary: Rect; bag: Rect | null; curtain: Rect; bulb: { x: number; y: number };
+  win: Rect; lamp: Rect; chain: Rect; chai: Rect; radio: Rect; diary: Rect; bag: Rect | null; curtain: Rect; plate: Rect | null; bulb: { x: number; y: number };
 }
 
 export function layoutRoom(w: number, h: number): Layout {
@@ -27,18 +30,20 @@ export function layoutRoom(w: number, h: number): Layout {
   const b = Math.min(1.25, side / 170), bag = !portrait && side > 120 && wh > 330 ? { x: w - side * 0.5 - 50 * b, y: win.y + wh * 0.47 - 12 * b, w: 104 * b, h: 226 * b } : null;
   const cwid = portrait ? ww * 0.17 : Math.min(ww * 0.15, wh * 0.26);
   const curtain = { x: win.x - 14, y: win.y - Math.max(16, wh * 0.036) * 0.7, w: cwid, h: wh + ledge * 0.55 };
-  return { w, h, portrait, dock, win, lamp, chain, chai, radio, diary, bag, curtain, bulb: { x: lamp.x + lamp.w * 0.5, y: lamp.y + lamp.h * 0.62 } };
+  // The train's name, on an enamel plate: beside the window, or between the lamp and the chain on a phone
+  const pk = Math.min(1.1, side / 190), gap = chain.x - (lamp.x + lamp.w), plate = portrait ? (gap > 84 ? { x: lamp.x + lamp.w + gap / 2 - Math.min(150, gap - 12) / 2, y: 16, w: Math.min(150, gap - 12), h: 46 } : null) : side > 120 && wh > 330 ? { x: side * 0.5 - 78 * pk, y: win.y + wh * 0.66 + 46 * Math.min(1, side / 210), w: 156 * pk, h: 60 * pk } : null;
+  return { w, h, portrait, dock, win, plate, lamp, chain, chai, radio, diary, bag, curtain, bulb: { x: lamp.x + lamp.w * 0.5, y: lamp.y + lamp.h * 0.62 } };
 }
 
 function rr(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   c.beginPath(); c.roundRect(x, y, w, h, r);
 }
 
-export function paintRoom(c: CanvasRenderingContext2D, L: Layout) {
+export function paintRoom(c: CanvasRenderingContext2D, L: Layout, train: Train) {
   const { w, h, win } = L;
   c.clearRect(0, 0, w, h);
-  // Laminate: the pale sea-green of an older sleeper coach
-  c.fillStyle = 'rgb(172,190,172)'; c.fillRect(0, 0, w, h);
+  // Laminate, in the colour of the train
+  c.fillStyle = tint(train.wall); c.fillRect(0, 0, w, h);
   let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < 2600; i++) { c.fillStyle = `rgba(${r() > 0.5 ? '255,255,246' : '58,78,66'},${r() * 0.055})`; c.fillRect(r() * w, r() * h, 1 + r() * 1.6, 8 + r() * 70); }
   // Panel joints under riveted aluminium strips
@@ -50,6 +55,9 @@ export function paintRoom(c: CanvasRenderingContext2D, L: Layout) {
     for (let k = 22; k < len; k += 64) { const X = vert ? x + t / 2 : x + k, Y = vert ? y + k : y + t / 2; c.fillStyle = 'rgba(40,46,44,.6)'; c.beginPath(); c.arc(X + 0.6, Y + 0.8, 2.3, 0, 7); c.fill(); c.fillStyle = 'rgb(226,230,224)'; c.beginPath(); c.arc(X, Y, 1.9, 0, 7); c.fill(); }
   };
   if (!L.portrait) { strip(Math.max(8, win.x * 0.06), 0, h, true); strip(w - Math.max(8, win.x * 0.06) - 9, 0, h, true); }
+  // A painted border along the wall
+  const border = (y: number, hh: number) => { c.fillStyle = tint(train.trim); c.fillRect(0, y, w, hh); c.fillStyle = tint(train.trim, 0.6); c.fillRect(0, y + hh, w, 1.5); c.fillStyle = tint(train.print); for (let x = 9; x < w; x += hh * 1.5) { c.beginPath(); c.moveTo(x, y + hh * 0.18); c.lineTo(x + hh * 0.36, y + hh / 2); c.lineTo(x, y + hh * 0.82); c.lineTo(x - hh * 0.36, y + hh / 2); c.fill(); } };
+  border(0, L.portrait ? 9 : 13); if (!L.portrait) border(win.y + win.h * 0.965, 17);
   // Rust and damp creeping from the frame
   for (let i = 0; i < 70; i++) { const x = win.x - 20 + r() * (win.w + 40); c.fillStyle = `rgba(92,58,34,${r() * 0.1})`; c.fillRect(x, win.y + win.h + 8, 1 + r() * 3, 10 + r() * 60); }
   // Frame
@@ -72,15 +80,20 @@ export function paintRoom(c: CanvasRenderingContext2D, L: Layout) {
   const tg = c.createLinearGradient(0, ty, 0, ty + th); tg.addColorStop(0, 'rgb(150,104,66)'); tg.addColorStop(0.72, 'rgb(178,126,82)'); tg.addColorStop(0.73, 'rgb(222,224,214)'); tg.addColorStop(1, 'rgb(118,122,116)');
   c.fillStyle = tg; rr(c, tx, ty, tw, th, 4); c.fill();
   for (let i = 0; i < 90; i++) { c.fillStyle = `rgba(66,34,16,${r() * 0.22})`; c.fillRect(tx + 4 + r() * tw * 0.8, ty + 1 + r() * th * 0.66, 30 + r() * tw * 0.18, 0.9); }
-  // Seat back in buttoned blue rexine
+  // Seat back in buttoned rexine
   const sy = h - L.dock, sg = c.createLinearGradient(0, sy, 0, h);
-  sg.addColorStop(0, 'rgb(92,146,166)'); sg.addColorStop(0.07, 'rgb(48,98,122)'); sg.addColorStop(0.4, 'rgb(34,78,102)'); sg.addColorStop(1, 'rgb(20,52,72)');
+  sg.addColorStop(0, tint(train.seat, 1.25, 42)); sg.addColorStop(0.07, tint(train.seat, 1.15, 10)); sg.addColorStop(0.4, tint(train.seat)); sg.addColorStop(1, tint(train.seat, 0.68));
   c.fillStyle = sg; c.fillRect(0, sy, w, L.dock);
-  for (let i = 0; i < 1500; i++) { c.fillStyle = `rgba(${r() > 0.5 ? '190,226,236' : '0,16,28'},${r() * 0.07})`; c.fillRect(r() * w, sy + r() * L.dock, 1 + r() * 7, 1); }
-  c.strokeStyle = 'rgba(6,26,40,.55)'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, sy + 9); c.lineTo(w, sy + 9); c.stroke();
-  c.setLineDash([6, 5]); c.strokeStyle = 'rgba(206,232,236,.4)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(0, sy + 14); c.lineTo(w, sy + 14); c.stroke(); c.setLineDash([]);
+  for (let i = 0; i < 1500; i++) { c.fillStyle = `rgba(${r() > 0.5 ? '236,232,220' : '0,8,14'},${r() * 0.07})`; c.fillRect(r() * w, sy + r() * L.dock, 1 + r() * 7, 1); }
+  c.strokeStyle = 'rgba(0,0,0,.42)'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, sy + 9); c.lineTo(w, sy + 9); c.stroke();
+  c.setLineDash([6, 5]); c.strokeStyle = 'rgba(240,236,220,.4)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(0, sy + 14); c.lineTo(w, sy + 14); c.stroke(); c.setLineDash([]);
   // The opening itself
   c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; rr(c, win.x, win.y, win.w, win.h, 10); c.fill(); c.globalCompositeOperation = 'source-over';
+  if (L.plate) {
+    const q = L.plate, fit = (t: string, px: number, y: number) => { c.font = `700 ${px}px Khand`; c.fillText(t, q.x + q.w / 2, q.y + q.h * y, q.w * 0.88); }, dark = train.body[0] + train.body[1] + train.body[2] < 480;
+    c.fillStyle = 'rgba(10,16,16,.4)'; rr(c, q.x + 2, q.y + 4, q.w, q.h, 5); c.fill(); c.fillStyle = tint(train.body); rr(c, q.x, q.y, q.w, q.h, 5); c.fill(); c.strokeStyle = tint(dark ? train.band : train.line); c.lineWidth = Math.max(1.5, q.h * 0.04); rr(c, q.x + 4, q.y + 4, q.w - 8, q.h - 8, 3); c.stroke();
+    c.fillStyle = dark ? 'rgb(252,246,228)' : tint(train.line); c.textAlign = 'center'; c.textBaseline = 'middle'; fit(train.local, q.h * 0.4, 0.4); fit(train.name, q.h * 0.27, 0.74);
+  }
   if (!L.portrait && win.x > 120 && win.h > 330) {
     // Berth plate
     const px = win.x * 0.5, py = win.y + win.h * 0.66, k = Math.min(1, win.x / 210);
@@ -146,8 +159,8 @@ export function paintProps(): HTMLCanvasElement {
   return cv;
 }
 
-/** A madder-red block-printed curtain, caught back with a band. */
-export function paintCurtain(): HTMLCanvasElement {
+/** A block-printed curtain in the train's own colours, caught back with a band. */
+export function paintCurtain(train: Train): HTMLCanvasElement {
   const cv = document.createElement('canvas'); cv.width = 384; cv.height = 1024; const c = cv.getContext('2d')!, W = 384, H = 1024, tie = 0.6;
   const edge = (t: number) => t < tie ? 0.93 - 0.5 * Math.pow(t / tie, 2.1) : 0.43 + 0.3 * Math.pow((t - tie) / (1 - tie), 0.6);
   for (let y = 0; y < H; y++) {
@@ -155,7 +168,7 @@ export function paintCurtain(): HTMLCanvasElement {
     for (let x = 0; x < w; x += 2) {
       const u = x / w, fold = Math.sin(u * 34 + Math.sin(t * 5) * 0.5) * 0.5 + 0.5, soft = Math.sin(u * 13 + 1) * 0.5 + 0.5, k = (0.36 + 0.5 * fold + 0.24 * soft) * (1 - 0.35 * Math.exp(-Math.pow((t - tie) * 14, 2)));
       const v = t * 34 + Math.sin(u * 34) * 0.15, cu = u * 11, row = Math.floor(v), fx = ((cu + (row % 2) * 0.5) % 1) - 0.5, fy = (v % 1) - 0.5, d = Math.hypot(fx, fy * 1.1), motif = d < 0.2 && d > 0.11 || d < 0.055, hem = u > 0.93 || t > 0.965;
-      const col = hem ? [214, 160, 68] : motif ? [226, 178, 104] : [168, 44, 38];
+      const col = hem ? train.hem : motif ? train.print : train.cloth;
       c.fillStyle = `rgb(${col[0] * k * 1.1},${col[1] * k * 1.05},${col[2] * k})`; c.fillRect(x, y, 2, 1);
     }
   }

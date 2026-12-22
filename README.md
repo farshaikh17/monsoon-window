@@ -2,19 +2,35 @@
 
 A focus timer you ride. You have the window seat in an old Indian sleeper coach. Pick a journey, say what the ride is for, choose how long, and board; the train pulls into the next station when your time is up, your ticket is stamped, and there is time for a break on the platform.
 
-Five railways are running, with 45 real stations between them:
+Nine railways are running, with 79 real stations between them:
 
 - **Konkan Railway**, Roha to Madgaon: paddy, palms, red rock and tunnels
 - **Nilgiri Mountain Railway**, Mettupalayam to Udhagamandalam: jungle, then tea, then mist
 - **Pamban Line**, Manamadurai to Rameswaram: palmyra country, then the bridge over the sea
 - **Desert Line**, Jodhpur to Jaisalmer: dunes, camels and gold forts
 - **Kashmir Valley**, Banihal to Baramulla: snow peaks, chinars, and boats on the lake
+- **Rajdhani Route**, New Delhi to Mumbai Central: mustard fields, Humayun's Tomb, then the city
+- **Ganga Mail Route**, Howrah to New Delhi: the great bridge, and the lit ghats of Varanasi across the water
+- **Darjeeling Himalayan Railway**, New Jalpaiguri to Darjeeling: tea gardens under Kangchenjunga
+- **Deccan Queen Route**, Mumbai CSMT to Pune: towers, then the ghats in the rain
 
 Each has its own weather: rain from light to a downpour, clear sky and fog; dust storms in the desert; snowfall, and sun on lying snow, in Kashmir. Clear sky there is summer.
 
-A first visit opens on the five journeys, then a four-step tour points at the real controls. *How it works* plays it again.
+A first visit opens on the nine journeys and *Just ride*, then a four-step tour points at the real controls. *How it works* plays it again.
 
 ![The compartment at dusk](docs/preview.jpg)
+
+## Trains
+
+Each journey has its usual train: Rajdhani, Duronto, Vande Bharat, Shatabdi, the Deccan Queen, a palace train, a toy train or the blue mail express. The seat, curtains, walls, name plate, ticket and page take its colours. Tap the name plate, or *More*, to ride any journey in any train.
+
+## Zen
+
+*Just ride* on the first screen, or *Zen* on the bar. Only the window is left: no timer, controls, horns, callers or lightning, and a quiet radio. Move, and a small bar offers a breathing circle (four seconds in, six out), a slow fade to dark after 15, 30 or 60 minutes, and the way back. A timed ride keeps its timer, and arriving ends Zen.
+
+## Voices
+
+The chai seller calls at every platform, and others sell what that place is known for: vada pav on the Konkan, kaapi in the south, peda at Mathura, kahwa in Kashmir. Loudspeakers name the station in Hindi. Now and then somebody walks down the coach. *Sound* has a slider for them.
 
 ## Ways to ride
 
@@ -38,7 +54,7 @@ A first visit opens on the five journeys, then a four-step tour points at the re
 
 The light follows your own clock until you choose another. It goes from dawn to night. Light rain lets the sun and a rainbow through. *Weather* on the bar changes both.
 
-Keys: `W` window, `L` lamp, `D` time of day, `P` weather, `S` speed, `T` radio, `V` full view, `B` ticket book, `C` postcard, `G` change journey, `Space` chain, `H` horn, `M` mute, `R` still view, `F` hide the controls, `?` help.
+Keys: `W` window, `L` lamp, `D` time of day, `P` weather, `S` speed, `T` radio, `Z` Zen, `N` change train, `V` full view, `B` ticket book, `C` postcard, `G` change journey, `Space` chain, `H` horn, `M` mute, `R` still view, `F` hide the controls, `?` help.
 
 **Still view** stops the moving scenery and the lightning. It switches on by itself if your system asks for reduced motion.
 
@@ -62,14 +78,14 @@ npm run deploy   # builds and deploys to Cloudflare Workers
 
 - `src/journey/` – the stations, the country between them, the rides taken, and the train's position and speed. Drawing and sound both follow this, so they stay in step.
 - `src/graphics/` – WebGL 2. The landscape is drawn first, then seen through the wet glass and the compartment. All artwork is painted in code at start-up.
-- `src/audio/` – all sound is synthesised with Web Audio. The radio composes as it plays. There are no recordings.
+- `src/audio/` – sound is synthesised with Web Audio, and the radio composes as it plays. Only the voices are files (`src/assets/voices/`), made with a speech model and fetched when first needed.
 - `src/ui/` – controls, timer, tickets, postcards, journeys, the tour and the ticket book.
-- `src/assets/` – the five journey pictures, taken from the app itself.
+- `src/assets/` – the journey pictures, taken from the app itself, and the voices.
 - `public/` – icons, the app manifest, and `sw.js`, which makes it work offline.
 - `worker/`, `mcp/` – the hosted app and its MCP connector. See [mcp/README.md](mcp/README.md).
 
 ## Links
 
-The address bar always holds the current view, for example `#w=open&l=on&s=express&d=night&t=45`. `p` is the weather, `r` the radio, `d=now` follows the clock, and `j` is an invitation to a train. A shared link also has `a`, the number of the station it opens at. Older links without these still open. What you are working on is never put in a link. `?mode=showcase` starts a hands-free ride for demos.
+The address bar always holds the current view, for example `#w=open&l=on&s=express&d=night&t=45`. `p` is the weather, `r` the radio, `tr` the train if you chose one, `d=now` follows the clock, and `j` is an invitation to a train. A shared link also has `a`, the number of the station it opens at. Older links without these still open. What you are working on is never put in a link. `?mode=showcase` starts a hands-free ride for demos.
 
 Credits are in [CREDITS.md](CREDITS.md).

@@ -1,4 +1,5 @@
 import { STATIONS } from '../journey/stations';
+import { trainOf } from '../journey/trains';
 import { describeMinutes, type Ride } from '../journey/rides';
 
 export const TICKET_W = 1200, TICKET_H = 660;
@@ -35,12 +36,12 @@ export function paintTicket(cv: HTMLCanvasElement, { ride, number, punched, stam
   for (let i = 0; i < 2600; i++) { c.fillStyle = `rgba(${rnd() > 0.5 ? '255,250,230' : '130,96,48'},${rnd() * 0.11})`; c.fillRect(rnd() * W, rnd() * H, 2 + rnd() * 12, 1 + rnd() * 1.6); }
   // Fine wavy safety print across the middle
   c.strokeStyle = 'rgba(38,112,122,.17)'; c.lineWidth = 1.6; for (let j = 0; j < 26; j++) { c.beginPath(); for (let x = 0; x <= W; x += 10) { const y = 128 + j * 16 + Math.sin(x * 0.021 + j * 0.55) * 11; if (x) c.lineTo(x, y); else c.moveTo(x, y); } c.stroke(); }
-  c.fillStyle = RED; c.fillRect(0, 0, W, 104); c.fillRect(0, H - 22, W, 22);
-  c.fillStyle = 'rgb(246,234,204)'; c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.font = '700 58px Khand'; c.fillText('Monsoon Window', 50, 72); c.textAlign = 'right'; c.font = '600 38px Khand'; c.fillText('Window seat 37', W - 50, 68);
+  const train = ride.train && trainOf(ride.train), band = train ? `rgb(${train.seat.join(',')})` : RED; c.fillStyle = band; c.fillRect(0, 0, W, 104); c.fillRect(0, H - 22, W, 22);
+  c.fillStyle = 'rgb(246,234,204)'; c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.font = '700 58px Khand'; c.fillText('Monsoon Window', 50, 72); c.textAlign = 'right'; c.font = '600 38px Khand'; c.fillText(train ? `${train.name}, seat 37` : 'Window seat 37', W - 50, 68);
   const y = 262, half = 440; c.fillStyle = INK;
-  c.textAlign = 'left'; fit(c, from.name, (p) => `700 ${p}px Khand`, 100, half); c.fillText(from.name, 50, y); c.font = '600 42px Khand, Catamaran, "Noto Nastaliq Urdu"'; c.fillStyle = 'rgba(38,30,26,.72)'; c.fillText(from.local, 52, y + 56);
-  c.fillStyle = INK; c.textAlign = 'right'; fit(c, to.name, (p) => `700 ${p}px Khand`, 100, half); c.fillText(to.name, W - 50, y); c.font = '600 42px Khand, Catamaran, "Noto Nastaliq Urdu"'; c.fillStyle = 'rgba(38,30,26,.72)'; c.fillText(to.local, W - 52, y + 56);
-  c.strokeStyle = RED; c.lineWidth = 7; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(W / 2 - 58, y - 28); c.lineTo(W / 2 + 54, y - 28); c.moveTo(W / 2 + 28, y - 54); c.lineTo(W / 2 + 56, y - 28); c.lineTo(W / 2 + 28, y - 2); c.stroke();
+  c.textAlign = 'left'; fit(c, from.name, (p) => `700 ${p}px Khand`, 100, half); c.fillText(from.name, 50, y); c.font = '600 42px Khand, Catamaran, "Hind Siliguri", "Noto Nastaliq Urdu"'; c.fillStyle = 'rgba(38,30,26,.72)'; c.fillText(from.local, 52, y + 56);
+  c.fillStyle = INK; c.textAlign = 'right'; fit(c, to.name, (p) => `700 ${p}px Khand`, 100, half); c.fillText(to.name, W - 50, y); c.font = '600 42px Khand, Catamaran, "Hind Siliguri", "Noto Nastaliq Urdu"'; c.fillStyle = 'rgba(38,30,26,.72)'; c.fillText(to.local, W - 52, y + 56);
+  c.strokeStyle = band; c.lineWidth = 7; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(W / 2 - 58, y - 28); c.lineTo(W / 2 + 54, y - 28); c.moveTo(W / 2 + 28, y - 54); c.lineTo(W / 2 + 56, y - 28); c.lineTo(W / 2 + 28, y - 2); c.stroke();
   c.textAlign = 'left'; c.fillStyle = INK; if (ride.task) { let t = ride.task; const px = fit(c, t, (p) => `600 ${p}px Mukta`, 50, 740); if (px <= 28) while (c.measureText(t + '…').width > 740 && t.length > 4) t = t.slice(0, -1); c.fillText(t === ride.task ? t : t + '…', 50, 420); }
   const when = new Date(ride.at); c.font = '700 66px Khand'; const time = ride.minutes ? describeMinutes(ride.minutes) : stamped ? 'A short hop' : 'Open ticket'; c.fillText(time, 50, 540);
   c.font = '400 32px Mukta'; c.fillStyle = 'rgba(38,30,26,.78)'; c.fillText(when.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }), 52, 594);

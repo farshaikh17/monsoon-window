@@ -1,5 +1,6 @@
 import type { CompartmentState, RainLevel, TimeOfDay } from '../types';
-import { STATIONS, nextStationIndex, routeOf, type Land } from '../journey/stations';
+import { trainFor, trainOf, type Train, type TrainId } from '../journey/trains';
+import { STATIONS, nextStationIndex, routeOf, scriptOf, type Land } from '../journey/stations';
 import { Line, Meet } from '../journey/world';
 import { buildAtlas, paintBoard, Atlas } from './atlas';
 import { Layout, layoutRoom, paintChai, paintCurtain, paintProps, paintRoom, Rect } from './room';
@@ -40,7 +41,8 @@ function moodOf(time: TimeOfDay, w: RainLevel, land: Land): Mood {
   return m;
 }
 /** Kashmir's boards need a typeface the others do not, so it is fetched only on the way there. */
-export const boardFonts = (i: number) => (routeOf(i).lang === 'ur' ? Promise.race([document.fonts.load('700 40px "Noto Nastaliq Urdu"', STATIONS[i].local), new Promise((r) => setTimeout(r, 3000))]) : Promise.resolve());
+const FACES: Record<string, string> = { ur: '"Noto Nastaliq Urdu"', bn: '"Hind Siliguri"', ta: 'Catamaran' };
+export const boardFonts = (i: number) => { const R = routeOf(i), need = STATIONS.slice(R.first, R.end).filter((s) => FACES[scriptOf(s.local)]); return Promise.race([Promise.all(need.slice(0, 1).map((s) => document.fonts.load(`700 40px ${FACES[scriptOf(s.local)]}`, need.map((q) => q.local).join('')))), new Promise((r) => setTimeout(r, 3000))]); };
 const PAD = 8, SHEET = 2560;
 const mixN = (a: number, b: number, t: number) => a + (b - a) * t;
 const mixV = (a: V3, b: V3, t: number): V3 => [mixN(a[0], b[0], t), mixN(a[1], b[1], t), mixN(a[2], b[2], t)];
@@ -109,7 +111,7 @@ export class SceneRenderer {
     if (!gl) throw new Error('WebGL2 is not available');
     this.gl = gl;
     this.canvas.className = 'scene'; host.appendChild(this.canvas);
-    this.atlas = buildAtlas(Math.min(SHEET, gl.getParameter(gl.MAX_TEXTURE_SIZE)), this.route = routeOf(state.stationIndex).id); this.props = paintProps(); this.curtain = paintCurtain(); this.weather = WEATHER[state.rain];
+    this.atlas = buildAtlas(Math.min(SHEET, gl.getParameter(gl.MAX_TEXTURE_SIZE)), this.route = routeOf(state.stationIndex).id); this.props = paintProps(); this.train = trainOf(trainFor(state)); this.curtain = paintCurtain(this.train); this.weather = WEATHER[state.rain];
     this.finger.width = 768; this.finger.height = 512;
     this.sash = this.sashFor(state); this.mood = moodOf(state.time, state.rain, line.leg.land); this.lampK = state.lamp === 'on' ? 1 : 0;
     this.setBoards(state.stationIndex);
@@ -165,6 +167,10 @@ export class SceneRenderer {
     const gl = this.gl; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); if (mips) gl.generateMipmap(gl.TEXTURE_2D);
   }
 
+  private train: Train;
+  /** Repaints the compartment as another train. */
+  setTrain(id: TrainId) { if (id === this.train.id) return; this.train = trainOf(id); this.curtain = paintCurtain(this.train); if (!this.built || this.gl.isContextLost()) return; this.upload(this.curtTex, this.curtain, true); this.resize(); }
+
   /** Goes to another station. A new railway has its own trees, houses and people, which take a moment to paint. */
   async travel(index: number) {
     this.bound = index;
@@ -196,7 +202,7 @@ export class SceneRenderer {
     const w = Math.max(280, this.host.clientWidth), h = Math.max(300, this.host.clientHeight);
     this.layout = layoutRoom(w, h);
     const rs = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(3e6 / (w * h))), cv = document.createElement('canvas'); cv.width = Math.round(w * rs); cv.height = Math.round(h * rs);
-    const c = cv.getContext('2d')!; c.scale(cv.width / w, cv.height / h); paintRoom(c, this.layout); this.upload(this.roomTex, cv, false);
+    const c = cv.getContext('2d')!; c.scale(cv.width / w, cv.height / h); paintRoom(c, this.layout, this.train); this.upload(this.roomTex, cv, false);
     this.sharpness(); this.onLayout(this.layout);
   }
   /** Sizes the pictures to what the machine can draw. */
@@ -279,7 +285,7 @@ export class SceneRenderer {
     this.nextStrike = state.rain === 'downpour' ? 12 + Math.random() * 24 : 30 + Math.random() * 50;
     if (state.rain !== 'steady' && state.rain !== 'downpour') return;
     if (this.line.tunnelDepth() > 0) return;
-    if (!state.reducedMotion) this.strike();
+    if (!state.reducedMotion && !state.zen) this.strike();
     this.onLightning(1.2 + Math.random() * 3.2);
   }
 
@@ -287,10 +293,10 @@ export class SceneRenderer {
 
   private common(p: Program, cam: number, eye: number, hor: number, p0: [number, number], ps: number) {
     const m = this.mood, L = this.line, r = L.feature('river', cam - 460, cam + 460), t = L.feature('tunnel', cam - 100, cam + 100), road = L.road(cam), s = L.stations, a = s[0], b = s[1], w = this.weather, k = w.light, land = L.leg.land;
-    p.set('uRes', this.wW, this.wH).set('uP0', ...p0).set('uPs', ps).set('uHills', L.leg.hills).set('uGrey', w.cloud).set('uBreak', w.brk).set('uAir', w.clear, w.veil, w.wet, w.lying).set('uLand', land === 'desert' ? 1 : 0, land === 'vale' ? 1 : 0)
+    p.set('uRes', this.wW, this.wH).set('uP0', ...p0).set('uPs', ps).set('uHills', L.leg.hills).set('uGrey', w.cloud).set('uBreak', w.brk).set('uAir', w.clear, w.veil, w.wet, w.lying).set('uLand', land === 'desert' ? 1 : 0, land === 'vale' || land === 'hima' ? 1 : 0, land === 'north' ? 1 : land === 'city' ? 2 : 0)
       .set('uCam', cam).set('uT', this.t).set('uHor', hor).set('uF', FOCAL).set('uH', eye)
       .set('uSkyTop', ...m.top).set('uSkyHor', m.hor[0] * k, m.hor[1] * k, m.hor[2] * k).set('uFog', m.fog[0] * k, m.fog[1] * k, m.fog[2] * k).set('uLight', m.light[0] * k, m.light[1] * k, m.light[2] * k).set('uNight', m.night).set('uFlash', this.flash).set('uFogD', m.density * (0.85 + w.rain * 0.3))
-      .set('uBio', L.leg.land === 'tea' ? 1 : 0, L.leg.land === 'coast' ? 1 : 0, L.leg.land === 'plain' || L.leg.land === 'coast' ? 1 : 0, hasWires(L.leg) && eye < 9 && !L.feature('river', cam - 30, cam + 30) ? 1 : 0).set('uRoad', road?.from ?? 0, road?.to ?? 0).set('uBolt', ...this.boltAt, this.bolt)
+      .set('uBio', L.leg.land === 'tea' || L.leg.land === 'hima' ? 1 : 0, L.leg.land === 'coast' ? 1 : 0, L.leg.land === 'plain' || L.leg.land === 'coast' ? 1 : 0, hasWires(L.leg) && eye < 9 && !L.feature('river', cam - 30, cam + 30) ? 1 : 0).set('uRoad', road?.from ?? 0, road?.to ?? 0).set('uBolt', ...this.boltAt, this.bolt)
       .set('uRiver', r?.from ?? 0, r?.to ?? 0).set('uTunnel', t?.from ?? 0, t?.to ?? 0)
       .set('uPlat', a.x - PLATFORM_HALF, a.x + PLATFORM_HALF, b ? b.x - PLATFORM_HALF : 0, b ? b.x + PLATFORM_HALF : 0);
   }

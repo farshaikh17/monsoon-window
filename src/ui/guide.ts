@@ -4,7 +4,7 @@ const STEPS: Step[] = [
   { at: '.pick', title: 'Choose how long to focus', say: 'Your ride lasts exactly this long. Or ride with no timer and just look out.' },
   { at: '#board', title: 'Board, and start your work', say: 'The timer starts when the train leaves. When it runs out, the train pulls in at the next station.' },
   { at: '#hot-chain', title: 'Need to pause?', say: 'Pull the red chain. The train and your timer stop until you pull it again.' },
-  { at: '#c-sky', title: 'Change the view', say: 'Rain, fog or clear sky, dawn or night. The desert has dust storms, and Kashmir has snow.' },
+  { at: '#c-zen', title: 'Just want some peace?', say: 'Zen hides everything but the window. No timer, no horns, nobody calling. Press Z or Esc to come back.' },
 ];
 const KEY = 'monsoon-window.guided';
 export const guided = () => { try { return !!localStorage.getItem(KEY); } catch { return false; } };

@@ -12,10 +12,10 @@ self.addEventListener('install', (e) => {
       const url = new URL(css, self.registration.scope), text = await (await cache.match(css, { ignoreVary: true })).text();
       await cache.addAll([...text.matchAll(/url\(([^)"']+\.woff2)\)/g)].map((m) => new URL(m[1], url).href));
     }
-    // The journey pictures are named inside the script.
+    // The journey pictures and the commonest voices are named inside the script; other voices are kept once heard.
     for (const js of first.filter((f) => f.endsWith('.js'))) {
       const url = new URL(js, self.registration.scope), text = await (await cache.match(js, { ignoreVary: true })).text();
-      await cache.addAll([...new Set(text.match(/[\w-]+\.webp/g))].map((m) => new URL(m, url).href));
+      await cache.addAll([...new Set(text.match(/[\w-]+\.webp|(?:chai\d|crowd|attention|leaving)-[\w-]+\.mp3/g))].map((m) => new URL(m, url).href));
     }
     await self.skipWaiting();
   })());

@@ -1,3 +1,4 @@
+import { isTrain } from './journey/trains';
 import { CompartmentState, WindowState, LampState, TrainSpeed, TimeOfDay, RainLevel, WEATHERS } from './types';
 
 export function serializePreset(state: CompartmentState): string {
@@ -12,6 +13,7 @@ export function serializePreset(state: CompartmentState): string {
   params.set('v', Math.round(state.volume * 100).toString());
   params.set('rm', state.reducedMotion ? '1' : '0');
   params.set('t', state.timerDurationMinutes.toString());
+  if (state.train) params.set('tr', state.train);
   return `#${params.toString()}`;
 }
 
@@ -85,6 +87,9 @@ export function deserializePreset(hash: string): Partial<CompartmentState> {
       patch.timerRemainingSeconds = parsedTimer * 60;
     }
   }
+
+  const train = params.get('tr');
+  if (isTrain(train)) patch.train = train;
 
   // Only links made to be shared say where the train is; the address bar does not, so a bookmark never moves you.
   const place = params.get('a');
