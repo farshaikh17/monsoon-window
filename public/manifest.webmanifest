@@ -1,17 +1,68 @@
 {
   "name": "Monsoon Window",
   "short_name": "Monsoon",
-  "description": "A focus timer you ride. Take a window seat on an Indian train, from rainy Konkan to the desert and snowy Kashmir. The train arrives when your time is up.",
+  "description": "A window seat on an Indian train. Rest your eyes, fall asleep to the rain, or work until the next station.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#16384a",
   "theme_color": "#16384a",
-  "categories": ["productivity", "lifestyle"],
+  "categories": [
+    "lifestyle",
+    "health",
+    "productivity"
+  ],
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Night rain",
+      "url": "./#mood=rain",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Morning on the Ganga",
+      "url": "./#mood=ganga",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Kashmir snow",
+      "url": "./#mood=snow",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
   ]
 }

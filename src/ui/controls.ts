@@ -14,7 +14,7 @@ import rajdhani from '../assets/rajdhani.webp';
 import ganga from '../assets/ganga.webp';
 import darjeeling from '../assets/darjeeling.webp';
 import deccan from '../assets/deccan.webp';
-import zenView from '../assets/zen.webp';
+import { moodCards } from './zen';
 import { trainFor, trainOf } from '../journey/trains';
 import { dress } from './trains';
 
@@ -30,6 +30,10 @@ export interface Actions {
   openBook: () => void;
   lean: () => void;
   zen: () => void;
+  mood: (id: string) => void;
+  send: () => void;
+  decline: () => void;
+  install: () => void;
   trains: () => void;
   takeSeat: () => void;
   goTo: (station: number) => void;
@@ -93,11 +97,14 @@ export class Controls {
       <button class="hot" id="hot-book" data-tip="Ticket book" aria-label="Open the ticket book"></button>
       </div>
       <section id="opening" aria-label="Welcome">
-        <h1>Monsoon Window</h1>
+        <h1>Monsoon Window</h1><i lang="hi">खिड़की वाली सीट</i>
         <p id="welcome"></p>
         <button id="seat" class="go">Take your seat</button>
-        <div id="places"><h2 id="places-h"></h2><div class="cards">${ORDER.map((id) => `<button data-route="${id}"><img src="${PLACES[id][0]}" alt="" width="480" height="300" /><b>${PLACES[id][1]}</b><span>${PLACES[id][2]}</span></button>`).join('')}<button data-just><img src="${zenView}" alt="" width="480" height="300" /><b>Just ride</b><span>Zen. No timer, only the window</span></button></div></div>
-        <small>Best with headphones. Free, with no account.</small>
+        <button id="more-views" class="plain">See all the journeys</button>
+        <div id="choose" role="group" aria-label="What for?"><button data-tab="relax">Relax</button><button data-tab="focus">Focus</button></div>
+        <div id="calm"><h2>Tap a view. That is all.</h2><div class="cards moods">${moodCards('data-calm')}</div></div>
+        <div id="places"><h2 id="places-h"></h2><div class="cards">${ORDER.map((id) => `<button data-route="${id}"><img src="${PLACES[id][0]}" alt="" width="480" height="300" /><b>${PLACES[id][1]}</b><span>${PLACES[id][2]}</span></button>`).join('')}</div></div>
+        <small><span>Best with headphones. Free, with no account.</span>${import.meta.env.VITE_PREVIEW ? '' : '<button id="o-send" class="plain">Send it to someone</button>'}<button id="o-install" class="plain" hidden>Install the app</button></small>
       </section>
       <main id="dock">
         <section id="at-station">
@@ -158,7 +165,7 @@ export class Controls {
       </ol>
       <button class="go" id="tour">Show me around</button>
       <h3>Only want some peace?</h3>
-      <p>Choose Zen. Everything goes away except the window, the rails and a quiet radio. It can breathe with you, or fade out as you fall asleep.</p>
+      <p>On the first screen choose <b>Relax</b> and tap a view, or press <b>Zen</b> on the bar. Everything goes away except the window. The train looks after itself, station by station, for as long as you like. Move to find the views, the sound, a breathing guide and a sleep timer.</p>
       <h3>Things you can touch</h3>
       <ul>
         <li>Pull the red chain to stop the train and pause your timer. Pull it again to go on.</li>
@@ -172,6 +179,7 @@ export class Controls {
       <label class="check"><input type="checkbox" id="still" /> Still view: no moving scenery or lightning</label>
       <label class="check"><input type="checkbox" id="light" /> Light picture: softer, and easier on this computer</label>
       ${'Notification' in window && !import.meta.env.VITE_PREVIEW ? '<label class="check"><input type="checkbox" id="notify" /> Tell me when the train comes in, even if I am in another tab</label>' : ''}
+      <p class="fine">Free for everyone. No account, no advertising, and nothing about you leaves this device. To keep it on an iPhone, tap Share and then Add to Home Screen.</p>
       <form method="dialog"><button class="go">Close</button></form>`;
     document.body.appendChild(help);
     const share = document.createElement('dialog'); share.id = 'share'; share.setAttribute('aria-labelledby', 'share-h');
@@ -184,7 +192,7 @@ export class Controls {
 
   private bind(help: HTMLDialogElement) {
     const on = (id: string, fn: () => void) => this.$(id).addEventListener('click', fn), s = this.store;
-    on('hot-lamp', this.act.toggleLamp); on('c-lamp', this.act.toggleLamp); on('hot-chain', this.act.pullChain); on('hot-chai', this.act.sip); on('hot-radio', this.act.toggleRadio); on('c-radio', this.act.toggleRadio); on('hot-book', this.act.openBook); on('c-book', this.act.openBook); on('c-lean', this.act.lean); on('c-zen', this.act.zen); on('c-train', this.act.trains); on('hot-train', this.act.trains); on('seat', this.act.takeSeat);
+    on('hot-lamp', this.act.toggleLamp); on('c-lamp', this.act.toggleLamp); on('hot-chain', this.act.pullChain); on('hot-chai', this.act.sip); on('hot-radio', this.act.toggleRadio); on('c-radio', this.act.toggleRadio); on('hot-book', this.act.openBook); on('c-book', this.act.openBook); on('c-lean', this.act.lean); on('c-zen', this.act.zen); this.$('o-send')?.addEventListener('click', this.act.send); on('o-install', this.act.install); on('more-views', () => { this.act.decline(); this.chooser(this.wasFocus()); }); this.$('choose').addEventListener('click', (e) => { const t = (e.target as HTMLElement).closest<HTMLElement>('[data-tab]')?.dataset.tab; if (t) this.chooser(t === 'focus'); }); this.$('calm').addEventListener('click', (e) => { const id = (e.target as HTMLElement).closest<HTMLElement>('[data-calm]')?.dataset.calm; if (id) this.act.mood(id); }); on('c-train', this.act.trains); on('hot-train', this.act.trains); on('seat', this.act.takeSeat);
     on('c-window', this.act.cycleWindow); on('change', this.act.departures); on('c-photo', this.act.postcard); on('legs', () => s.setState({ legs: (s.getState().legs % 4) + 1 }));
     const share = this.$<HTMLDialogElement>('share'); on('s-ride', () => { share.close(); this.act.invite(); }); on('s-view', () => { share.close(); this.act.share(); }); this.$('notify')?.addEventListener('change', (e) => this.act.notify((e.target as HTMLInputElement).checked)); on('c-speed', () => this.cycleSpeed()); on('c-mute', () => s.toggleMute());
     on('board', this.act.board); on('stop', this.act.stopAtNext); on('c-help', () => help.showModal()); this.$('c-share')?.addEventListener('click', () => { const q = s.getState(); this.$('share-p').textContent = q.phase === 'station' ? `The link holds a seat on a ${q.timerDurationMinutes} minute train that leaves ${STATIONS[q.stationIndex].name} in three minutes. Open it anywhere in the world and you both ride past the same fields, and arrive together.` : q.openEnded ? 'You are riding without a timer, so there is no arrival to share. You can still send this view.' : 'The link puts someone in the seat beside you, at this very point on the line. You will arrive together.'; this.$('s-ride').hidden = q.phase !== 'station' && q.openEnded; share.showModal(); });
@@ -196,7 +204,7 @@ export class Controls {
     for (const id of ['c-lean', 'c-train', 'c-book', 'c-photo', 'c-share']) this.$(id)?.addEventListener('click', () => open(null));
     this.$('sky-pop').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('button'); if (b?.dataset.sky) s.setState({ rain: b.dataset.sky as RainLevel }); else if (b?.dataset.time === 'now') this.act.clock(); else if (b?.dataset.time) s.setState({ time: b.dataset.time as TimeOfDay, byClock: false }); });
     on('tour', () => { help.close(); if (document.body.classList.contains('leaning')) this.act.lean(); this.guide.start(); });
-    this.$('places').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-route], [data-just]'); if (!b) return; if ('just' in b.dataset) { this.act.zen(); return; } const r = ROUTES.find((q) => q.id === b.dataset.route)!; if (routeOf(s.getState().stationIndex) !== r) this.act.goTo(r.first); this.act.takeSeat(); });
+    this.$('places').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-route]'); if (!b) return; const r = ROUTES.find((q) => q.id === b.dataset.route)!; if (routeOf(s.getState().stationIndex) !== r) this.act.goTo(r.first); this.act.takeSeat(); });
     for (const part of ['rain', 'train', 'music', 'voice'] as const) this.$<HTMLInputElement>(`m-${part}`).addEventListener('input', (e) => s.setState({ mix: { ...s.getState().mix, [part]: +(e.target as HTMLInputElement).value / 100 } }));
     const task = this.$<HTMLInputElement>('task'); task.addEventListener('input', () => s.setState({ task: task.value })); task.addEventListener('keydown', (e) => { if (e.key === 'Enter') this.act.board(); });
     this.$<HTMLInputElement>('volume').addEventListener('input', (e) => { s.setState({ volume: +(e.target as HTMLInputElement).value / 100, muted: false }); });
@@ -236,10 +244,18 @@ export class Controls {
   /** Keeps the touchable things over their pictures while the viewer leans in. */
   view(v: { x: number; y: number; z: number }, l: Layout) { this.$('hots').style.transform = `translate(${l.w / 2 - v.x * v.z}px, ${l.h / 2 - v.y * v.z}px) scale(${v.z})`; }
 
+  private resume = '';
+  private wasFocus() { try { return localStorage.getItem('monsoon-window.for') === 'focus'; } catch { return false; } }
+  /** The two ways in: a view to rest your eyes on, or a journey as long as your work. */
+  private chooser(focus: boolean) {
+    try { localStorage.setItem('monsoon-window.for', focus ? 'focus' : 'relax'); } catch { /* private window */ }
+    this.$('opening').classList.remove('gift'); this.$('more-views').hidden = true; this.$('choose').hidden = false; this.$('calm').hidden = focus; this.$('places').hidden = !focus; this.$('seat').hidden = !focus || !this.resume; if (!this.$('places-h').textContent) { this.$('places-h').textContent = 'Where would you like to go?'; this.$('welcome').textContent = 'Take a window seat on an Indian train. Rest your eyes, or work until the next station.'; this.$('seat').hidden = true; }
+    this.$('choose').querySelectorAll<HTMLElement>('button').forEach((b) => b.setAttribute('aria-pressed', `${(b.dataset.tab === 'focus') === focus}`));
+  }
   /** `places` shows the journeys to choose from, under a heading; an invitation has only its own train. */
   welcome(text: string, on: boolean, button = '', places = '') {
-    this.$('welcome').textContent = text; this.$('seat').textContent = button; this.$('seat').hidden = !button; this.$('places').hidden = !places; this.$('places-h').textContent = places;
-    document.body.classList.toggle('opening', on); this.$('opening').hidden = !on; this.$('dock').inert = this.$('hots').inert = on; if (on && button) this.$('seat').focus({ preventScroll: true });
+    this.$('welcome').textContent = text; this.$('seat').textContent = button; this.$('seat').hidden = !button; this.$('places-h').textContent = places; this.resume = button; if (places) this.chooser(this.wasFocus()); else for (const id of ['choose', 'calm', 'places']) this.$(id).hidden = true; this.$('more-views').hidden = !!places; this.$('opening').classList.toggle('gift', !places);
+    document.body.classList.toggle('opening', on); this.$('opening').hidden = !on; this.$('dock').inert = this.$('hots').inert = on; if (on && !this.$('seat').hidden) this.$('seat').focus({ preventScroll: true });
   }
 
   place(l: Layout) {

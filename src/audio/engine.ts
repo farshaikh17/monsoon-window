@@ -49,11 +49,16 @@ export class AudioEngine {
       for (const [f, a] of [[100, 1], [200, 0.35], [300, 0.15]]) { const o = ctx.createOscillator(); o.frequency.value = f; o.connect(gain(a, this.hum)); o.start(); }
       this.radio = new Radio(ctx, this.master, this.pink, createTunnelImpulse(ctx, 1.6));
       this.voices = new Voices(ctx, this.inside, this.outside, verb);
+      // Phones treat this as music, so the ring switch does not silence it.
+      const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession; if (session) session.type = 'playback';
       this.ctx = ctx; this.nextJoint = ctx.currentTime + 0.4; this.nextFrog = ctx.currentTime + 2;
       window.setInterval(() => this.tick(), 60);
       return true;
     } catch (err) { console.warn('Sound could not start:', err); return false; }
   }
+
+  /** After a phone call or a spell in the background, the sound comes back by itself. */
+  revive() { if (this.ctx && this.ctx.state !== 'running' && this.ctx.state !== 'closed') void this.ctx.resume().catch(() => undefined); }
 
   updateState(state: CompartmentState) {
     this.state = state; if (!this.ctx) return;
@@ -155,6 +160,8 @@ export class AudioEngine {
   fade(level: number, seconds: number) { if (!this.ctx) return; const g = this.dusk.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(level, t + seconds); }
   /** Which station this is, over the loudspeakers. */
   announce(station: number, wait: number) { if (this.ctx) void this.voices.announce(station, wait); }
+  /** No sound at all until the passenger sits down again. */
+  quiet() { if (this.ctx?.state === 'running') void this.ctx.suspend(); }
   hush() { if (this.ctx) this.voices.hush(); }
   leaving() { if (this.ctx) this.voices.leaving(); }
   callChai(station: number) { if (this.ctx) this.voices.call(station); }

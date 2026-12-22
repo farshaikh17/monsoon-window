@@ -103,6 +103,9 @@ export class Line {
     this.v = 0;
   }
 
+  /** Already under way, `x` metres out. */
+  cutTo(x: number) { this.x = this.origin + x; this.v = cruiseVelocity('cruising') * this.pace; }
+
   /** Advances the train. Returns true on the step it comes to rest at a platform. */
   step(dt: number, speed: TrainSpeed): boolean {
     let want = cruiseVelocity(speed) * this.pace;

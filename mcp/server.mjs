@@ -75,7 +75,7 @@ function handleMessage(msg) {
           },
           serverInfo: {
             name: 'monsoon-window-mcp',
-            version: '1.1.0',
+            version: '6.0.0',
           },
         },
       };

@@ -34,7 +34,7 @@ export class TicketBook {
     this.el.innerHTML = `
       <header><h2 id="book-h">Ticket book</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
       <div class="spread">
-        <section aria-label="Stamps"><p class="count">${t.stamps.size} of ${STATIONS.length} stations stamped</p>
+        <section aria-label="Stamps" tabindex="0"><p class="count">${t.stamps.size} of ${STATIONS.length} stations stamped</p>
           ${ROUTES.map((q) => `<h3>${q.name}</h3><ul class="stamps">${STATIONS.slice(q.first, q.end).map((s, j) => { const i = q.first + j; return `<li class="${t.stamps.has(i) ? 'got' : ''}"><svg viewBox="-6 -6 60 60" aria-hidden="true" style="rotate:${((i * 37) % 17) - 8}deg"><circle cx="24" cy="24" r="28"/><path d="${s.stamp}"/></svg><span>${s.name}</span></li>`; }).join('')}</ul>`).join('')}</section>
         <section aria-label="Rides">
           <dl class="facts">${fact(describeMinutes(t.today), 'today')}${fact(describeMinutes(t.minutes), 'in all')}${fact(String(t.rides), t.rides === 1 ? 'ride' : 'rides')}${fact(String(t.days), t.days === 1 ? 'day' : 'days')}</dl>

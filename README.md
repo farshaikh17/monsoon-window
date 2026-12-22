@@ -1,6 +1,6 @@
 # Monsoon Window
 
-A focus timer you ride. You have the window seat in an old Indian sleeper coach. Pick a journey, say what the ride is for, choose how long, and board; the train pulls into the next station when your time is up, your ticket is stamped, and there is time for a break on the platform.
+A window seat on an Indian train, free for anyone, in the browser. **Relax**: tap one picture and you are moving, with the rain or the rails and nothing to do. **Focus**: pick a journey, say what the ride is for, choose how long, and board; the train pulls into the next station when your time is up, your ticket is stamped, and there is time for a break on the platform.
 
 Nine railways are running, with 79 real stations between them:
 
@@ -16,17 +16,23 @@ Nine railways are running, with 79 real stations between them:
 
 Each has its own weather: rain from light to a downpour, clear sky and fog; dust storms in the desert; snowfall, and sun on lying snow, in Kashmir. Clear sky there is summer.
 
-A first visit opens on the nine journeys and *Just ride*, then a four-step tour points at the real controls. *How it works* plays it again.
+The first screen asks which you want, *Relax* or *Focus*, and remembers. A four-step tour points at the real controls on a first focus ride; *How it works* plays it again.
 
-![The compartment at dusk](docs/preview.jpg)
+![The ghats of Varanasi at dawn](docs/preview.jpg)
 
 ## Trains
 
 Each journey has its usual train: Rajdhani, Duronto, Vande Bharat, Shatabdi, the Deccan Queen, a palace train, a toy train or the blue mail express. The seat, curtains, walls, name plate, ticket and page take its colours. Tap the name plate, or *More*, to ride any journey in any train.
 
-## Zen
+## Calm views and Zen
 
-*Just ride* on the first screen, or *Zen* on the bar. Only the window is left: no timer, controls, horns, callers or lightning, and a quiet radio. Move, and a small bar offers a breathing circle (four seconds in, six out), a slow fade to dark after 15, 30 or 60 minutes, and the way back. A timed ride keeps its timer, and arriving ends Zen.
+Eight views start with one tap: night rain, morning on the Ganga, tea in the mist, Kashmir snow, evening by the sea, desert stars, mustard fields, and the monsoon. Each sets its place, light, weather and sound. They are listed in `src/journey/moods.ts`.
+
+They open in Zen, which *Zen* on the bar also gives you: only the window, with no timer, horns, callers or lightning. The train looks after itself. Every seven minutes or so it stands at the next station for a moment and goes on, for as long as you like. Move, and a small bar offers other views and light (or *Let the day pass*), sound levels, a breathing circle (four seconds in, six out), a sleep timer that fades picture and sound to nothing, full screen, *Send*, and the way back. A timed ride keeps its timer, and arriving ends Zen.
+
+## Sending it to someone
+
+*Send* gives a link such as `/ride/rain/`. Each view and each journey has one, with its own picture and words for messaging apps; opening it leads straight to that seat. `share-pages.ts` writes these pages at build time, with the sitemap and the not-found page. Their pictures are in `public/share`.
 
 ## Voices
 

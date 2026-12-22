@@ -111,7 +111,7 @@ export class SceneRenderer {
     if (!gl) throw new Error('WebGL2 is not available');
     this.gl = gl;
     this.canvas.className = 'scene'; host.appendChild(this.canvas);
-    this.atlas = buildAtlas(Math.min(SHEET, gl.getParameter(gl.MAX_TEXTURE_SIZE)), this.route = routeOf(state.stationIndex).id); this.props = paintProps(); this.train = trainOf(trainFor(state)); this.curtain = paintCurtain(this.train); this.weather = WEATHER[state.rain];
+    this.atlas = buildAtlas(Math.min(SHEET, gl.getParameter(gl.MAX_TEXTURE_SIZE)), this.route = this.painted = routeOf(state.stationIndex).id); this.props = paintProps(); this.train = trainOf(trainFor(state)); this.curtain = paintCurtain(this.train); this.weather = WEATHER[state.rain];
     this.finger.width = 768; this.finger.height = 512;
     this.sash = this.sashFor(state); this.mood = moodOf(state.time, state.rain, line.leg.land); this.lampK = state.lamp === 'on' ? 1 : 0;
     this.setBoards(state.stationIndex);
@@ -172,16 +172,16 @@ export class SceneRenderer {
   setTrain(id: TrainId) { if (id === this.train.id) return; this.train = trainOf(id); this.curtain = paintCurtain(this.train); if (!this.built || this.gl.isContextLost()) return; this.upload(this.curtTex, this.curtain, true); this.resize(); }
 
   /** Goes to another station. A new railway has its own trees, houses and people, which take a moment to paint. */
-  async travel(index: number) {
+  async travel(index: number, cut = false) {
     this.bound = index;
     const r = routeOf(index).id;
-    if (r !== this.route) {
-      this.route = r; this.busy = true; this.canvas.classList.add('away'); await Promise.all([new Promise((f) => setTimeout(f, 320)), boardFonts(index)]);
-      if (this.route !== r) return;
-      this.atlas = buildAtlas(Math.min(SHEET, this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE)), r); this.boards = {}; this.setBoards(this.bound); if (this.built) this.upload(this.atlasTex, this.atlas.canvas, true); this.started = false; this.busy = false; this.canvas.classList.remove('away');
+    if (r !== this.route || cut) {
+      const trip = ++this.trip; this.route = r; this.busy = true; this.canvas.classList.add('away'); await Promise.all([new Promise((f) => setTimeout(f, 320)), boardFonts(index)]);
+      if (trip !== this.trip) return;
+      if (this.painted === r) this.setBoards(this.bound); else { this.painted = r; this.atlas = buildAtlas(Math.min(SHEET, this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE)), r); this.boards = {}; this.setBoards(this.bound); if (this.built) this.upload(this.atlasTex, this.atlas.canvas, true); } this.started = false; this.busy = false; this.canvas.classList.remove('away');
     } else if (!this.busy) this.setBoards(index);
   }
-  private busy = false; private bound = 0;
+  private busy = false; private bound = 0; private trip = 0; private painted = '';
 
   /** Paints the boards for the station we are at and the one ahead. */
   setBoards(index: number) {
@@ -257,7 +257,7 @@ export class SceneRenderer {
     if (!this.built || this.busy || this.gl.isContextLost()) return; this.frames++;
     this.t += state.reducedMotion ? dt * 0.35 : dt;
     const ease = (r: number) => 1 - Math.exp(-dt * r), snap = !this.started; this.started = true;
-    const goal = moodOf(state.time, state.rain, this.line.leg.land), mk = snap ? 1 : ease(0.9), m = this.mood, still = state.reducedMotion;
+    const goal = moodOf(state.time, state.rain, this.line.leg.land), mk = snap ? 1 : ease(state.zen ? 0.08 : 0.9), m = this.mood, still = state.reducedMotion;
     { const to = WEATHER[state.rain], k = snap ? 1 : ease(0.7), was = this.weather; this.weather = Object.fromEntries((Object.keys(to) as (keyof Weather)[]).map((q) => [q, mixN(was[q], to[q], k)])) as unknown as Weather; }
     this.lean = still ? this.leanTo : this.lean + (this.leanTo - this.lean) * ease(1.7); if (Math.abs(this.lean - this.leanTo) < 0.001) this.lean = this.leanTo; this.moveView();
     this.head.x += ((still ? 0 : this.headTo.x) - this.head.x) * ease(3); this.head.y += ((still ? 0 : this.headTo.y) - this.head.y) * ease(3);
