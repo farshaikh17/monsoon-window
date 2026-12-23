@@ -1,6 +1,20 @@
 # Monsoon Window
 
+**[Take the window seat](https://monsoon-window.farshaikh17.workers.dev)** · free, no account · खिड़की वाली सीट
+
+![The first screen, with eight calm views](docs/show/home.jpg)
+
 A window seat on an Indian train, free for anyone, in the browser. **Relax**: tap one picture and you are moving, with the rain or the rails and nothing to do. **Focus**: pick a journey, say what the ride is for, choose how long, and board; the train pulls into the next station when your time is up, your ticket is stamped, and there is time for a break on the platform.
+
+## Why it was made
+
+To have a peaceful train view to open at any time, with nothing to set up, and to be able to send that same feeling to anyone, free. It is made to feel familiar to people who grew up with Indian trains: the chai seller on the platform, the yellow station boards, the red chain, the ghats across the water.
+
+![The Rajdhani at New Delhi, ready to board](docs/show/compartment.jpg)
+
+A shorter introduction, with facts and pictures for sharing, is in [docs/PORTFOLIO.md](docs/PORTFOLIO.md).
+
+## The journeys
 
 Nine railways are running, with 79 real stations between them:
 
